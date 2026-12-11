@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { seed } from './seed.js';
 import { applyMcdo } from './mcdo.js';
 import { applyBertrand } from './bertrand.js';
-import { isPast, svcView, svcsOf, assigned, parseOrderId, phoneIntl, MAX_SVC, needsRedo, problem, label, findItem, isStale, visibleMenu } from '../public/shared.js';
+import { isPast, svcView, svcsOf, assigned, parseOrderId, phoneIntl, ROLES, MAX_SVC, needsRedo, problem, label, findItem, isStale, visibleMenu } from '../public/shared.js';
 
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
 const fail = (error, status = 400) => json({ error }, status);
@@ -56,7 +56,7 @@ function cleanChef(c) {
   return chef.first && chef.last && chef.phone ? chef : null;
 }
 // Contact des équipes (organisateur des repas) : prénom, nom, rôle, téléphone. Ancien format { name, phone } repris.
-const cleanContact = (c = {}) => ({ first: text(c.first ?? c.name, 40), last: text(c.last, 40), nick: text(c.nick, 40), role: text(c.role, 60), phone: text(c.phone, 30) });
+const cleanContact = (c = {}) => ({ first: text(c.first ?? c.name, 40), last: text(c.last, 40), nick: text(c.nick, 40), roleId: ROLES.some((r) => r[0] === c.roleId) ? c.roleId : '', role: text(c.role, 60), phone: text(c.phone, 30) });
 const hhmm = (v) => (/^\d\d:\d\d$/.test(v || '') ? v : '');
 function cleanSvc(s = {}) {
   return { restaurantId: text(s.restaurantId, 40), mode: ['emporter', 'livraison'].includes(s.mode) ? s.mode : '', pickup: hhmm(s.pickup), time: hhmm(s.time),
@@ -170,7 +170,7 @@ export class Store extends DurableObject {
     if (route === 'GET /api/public/info') {
       const c = await this.config();
       const brand = { prod: c.event?.prod || '', logo: c.event?.logo || '', logoInv: !!c.event?.logoInv, color: c.event?.color || '' };
-      return json(c.closed ? brand : { ...brand, event: c.event?.name || '', organizer: [c.contact?.first, c.contact?.last].filter(Boolean).join(' '), role: c.contact?.role || '' });
+      return json(c.closed ? brand : { ...brand, event: c.event?.name || '', organizer: [c.contact?.first, c.contact?.last].filter(Boolean).join(' '), role: c.contact?.role || '', roleId: c.contact?.roleId || '' });
     }
     if (route === 'POST /api/admin/login') return this.login(req);
     if (p.startsWith('/api/admin/')) {

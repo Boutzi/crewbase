@@ -46,7 +46,7 @@ export function restoText(S, m, n) {
   if (!lines.size) return '';
   const time = (v.mode && v.pickup) || v.time || '';
   const word = { emporter: 'Retrait à', livraison: 'Livraison à' }[v.mode] || 'Arrivée à';
-  const contact = `Contact : ${X.fullName(S.contact)}${S.contact.role ? ` (${S.contact.role})` : ''}, ${X.phoneNice(S.contact.phone)}`;
+  const contact = `Contact : ${X.fullName(S.contact)}${X.roleOf(S.contact) ? ` (${X.roleOf(S.contact)})` : ''}, ${X.phoneNice(S.contact.phone)}`;
   const head = [`*Commande ${S.event.prod || 'Arkane Média'} pour ${r.name}*`, X.mealName(m)];
   if (v.mode === 'emporter') head.push('*À EMPORTER*', contact);
   if (v.mode === 'livraison') head.push('*EN LIVRAISON*', [S.event.place, S.event.address].filter(Boolean).join(', '), contact);

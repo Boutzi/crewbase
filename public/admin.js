@@ -605,6 +605,15 @@ function daysCard() {
       ['midi', 'soir'].map((slot) => h('button', { class: 'slotbtn', 'aria-pressed': String(has(d, slot)), 'aria-label': `${cap(slot)} du ${full(d)}`, onclick: () => toggle(d, slot) }, cap(slot))))),
     h('form', { class: 'addrow', onsubmit: add }, date, pb('midi'), pb('soir'), h('button', { class: 'go', 'aria-label': 'Ajouter ce jour' }, svg(I.plus))));
 }
+// Rôle du contact : choisi dans la liste (traduit sur les pages en anglais) ou écrit à la main avec « Autre ».
+function rolePick(c) {
+  const cur = X.roleEntry(c)?.[0] || (c.role ? 'autre' : '');
+  const other = h('input', { value: cur === 'autre' ? c.role : '', placeholder: 'Intitulé du rôle', hidden: cur !== 'autre', 'aria-label': 'Autre rôle' });
+  const sel = h('select', { onchange: () => { other.hidden = sel.value !== 'autre'; if (!other.hidden) other.focus(); } },
+    h('option', { value: '' }, '—'), X.ROLES.map(([id, fr]) => h('option', { value: id, selected: id === cur }, fr)), h('option', { value: 'autre', selected: cur === 'autre' }, 'Autre…'));
+  return { el: h('label', {}, 'Rôle', sel, other),
+    read: () => (sel.value === 'autre' ? { roleId: '', role: other.value.trim() } : { roleId: sel.value, role: X.ROLES.find((r) => r[0] === sel.value)?.[1] || '' }) };
+}
 function viewSettings() {
   const f = {}, field = (k, text, v, p = {}) => h('label', {}, text, (f[k] = h('input', { value: v, ...p })));
   const form = h('form', { onsubmit: (e) => {
@@ -612,13 +621,13 @@ function viewSettings() {
     if (!f.cfirst.value.trim() || !f.clast.value.trim()) return toast('Indique le prénom et le nom du contact');
     if (!X.phoneIntl(f.phone.value)) return toast('Numéro de téléphone illisible');
     document.activeElement?.blur();
-    change((c) => { c.event = { prod: f.prod.value.trim() || 'Arkane Média', logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, role: f.crole.value, phone: f.phone.value }; });
+    change((c) => { c.event = { prod: f.prod.value.trim() || 'Arkane Média', logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value }; });
   } },
   productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, 'Événement'), field('name', "Nom de l'événement", S.event.name), field('dates', 'Dates affichées', S.event.dates),
     field('place', 'Lieu', S.event.place), field('address', 'Adresse du lieu (livraisons)', S.event.address)),
   h('div', { class: 'card' }, h('h3', {}, 'Contact pour les équipes'), h('p', { class: 'mute' }, 'La personne qui organise les repas sur cet événement : toi, ou le régisseur que tu missionnes. Son nom figure aussi dans les mentions légales.'),
     h('div', { class: 'two' }, field('cfirst', 'Prénom', S.contact.first || ''), field('clast', 'Nom', S.contact.last || '')),
-    h('div', { class: 'two' }, field('cnick', 'Surnom (facultatif)', S.contact.nick || '', { placeholder: 'Joe' }), field('crole', 'Rôle', S.contact.role || '', { placeholder: 'Régisseur général' })), field('phone', 'Téléphone', S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
+    h('div', { class: 'two' }, field('cnick', 'Surnom (facultatif)', S.contact.nick || '', { placeholder: 'Joe' }), (f.role = rolePick(S.contact)).el), field('phone', 'Téléphone', S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
   h('button', { class: 'go savebar' }, 'Enregistrer les réglages'));
   return [h('h1', {}, 'Réglages'), daysCard(), form, backupCard(), closeCard()];
 }

@@ -6,6 +6,18 @@ export const getLang = () => L;
 export const tr = (fr, en) => (L === 'en' ? en : fr);
 // « 3 plats » / « 3 dishes » : formes [singulier, pluriel] dans chaque langue.
 export const count = (n, fr, en) => `${n} ${(L === 'en' ? en : fr)[n > 1 ? 1 : 0]}`;
+// Rôles proposés pour le contact des équipes : [identifiant, français, anglais]. « Autre » = texte libre (contact.role).
+export const ROLES = [
+  ['producteur', 'Producteur', 'Producer'],
+  ['directeur-production', 'Directeur de production', 'Line Producer'],
+  ['charge-production', 'Chargé de production', 'Production coordinator'],
+  ['assistant-production', 'Assistant de production', 'Production assistant'],
+  ['regisseur-general', 'Régisseur général', 'Location manager'],
+  ['regisseur-adjoint', 'Régisseur adjoint', 'Key Assistant Location Manager'],
+];
+// Rôle de la liste (traduit) ; sinon le texte libre. Un ancien texte identique à un rôle de la liste est reconnu.
+export const roleEntry = (c) => ROLES.find((r) => r[0] === c?.roleId) || (!c?.roleId && ROLES.find((r) => r[1].toLowerCase() === String(c?.role || '').trim().toLowerCase()));
+export const roleOf = (c) => { const r = roleEntry(c); return r ? r[L === 'en' ? 2 : 1] : c?.role || ''; };
 export const slotName = (slot) => (L === 'en' ? { midi: 'lunch', soir: 'dinner' }[slot] || slot : slot);
 const weekday = (d) => new Date(d + 'T12:00:00Z').getUTCDay();
 // Heure de Paris -> instant réel, été comme hiver.

@@ -146,7 +146,7 @@ main.legal .switch{float:right;font-size:14px;margin-top:14px}
 </ul>
 <p>These are strictly necessary for the service to work: they do not require consent. No advertising, audience measurement or social network cookies are used.</p>
 </div>
-</main><script type="module">import { footer, publicBrand } from "/ui.js"; import { setLang } from "/shared.js";
+</main><script type="module">import { footer, publicBrand } from "/ui.js"; import { setLang, roleEntry } from "/shared.js";
 // Langue : ?lang=en, sinon celle choisie sur la page de l'équipe. Les ancres #confidentialite… suivent la langue.
 const q = new URLSearchParams(location.search).get('lang');
 let saved = null; try { saved = JSON.parse(localStorage.getItem('lang')); } catch {}
@@ -159,10 +159,10 @@ footer();
 try {
   const d = await publicBrand();
   if (d.organizer) {
-    const who = d.organizer + (d.role ? ` (${d.role})` : '');
-    document.getElementById('orga').textContent = ` Événement en cours${d.event ? ` (${d.event})` : ''} : ${who}.`;
-    document.getElementById('orga2').textContent = ` (en ce moment : ${who})`;
-    document.getElementById('orga-en').textContent = ` Current event${d.event ? ` (${d.event})` : ''}: ${who}.`;
-    document.getElementById('orga2-en').textContent = ` (currently: ${who})`;
+    const r = roleEntry(d), who = (l) => { const role = r ? r[l] : d.role; return d.organizer + (role ? ` (${role})` : ''); };
+    document.getElementById('orga').textContent = ` Événement en cours${d.event ? ` (${d.event})` : ''} : ${who(1)}.`;
+    document.getElementById('orga2').textContent = ` (en ce moment : ${who(1)})`;
+    document.getElementById('orga-en').textContent = ` Current event${d.event ? ` (${d.event})` : ''}: ${who(2)}.`;
+    document.getElementById('orga2-en').textContent = ` (currently: ${who(2)})`;
   }
 } catch {}</script></body></html>
