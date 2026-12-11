@@ -153,3 +153,10 @@ dialog.sheet form>.go{position:sticky;bottom:calc(-18px - env(safe-area-inset-bo
 body.team .done{scroll-margin-top:calc(var(--toph,60px) + 12px)}
 .pastl summary{gap:6px}.pastl summary::-webkit-details-marker{display:none}.pastl summary::after{content:'›';font-size:20px;transition:transform .15s}.pastl[open] summary::after{transform:rotate(90deg)}
 .hello .teamname2{font-size:17px}.hello .teamname2+h1{font-size:26px}
+/* Langue : choix à la première visite, puis dans la fiche */
+body.team .langpick{display:grid;gap:10px}body.team .langpick h2{margin:0 0 4px;font-size:17px}
+body.team .langpick button{justify-content:flex-start;gap:12px;font-size:17px}body.team .langpick button span{font-size:24px;line-height:1}
+body.team .profile .hint{margin:-4px 0 12px;font-size:12.5px;line-height:1.4;color:var(--mute)}
+body.team .profile .langs{display:flex;gap:8px;margin:0 0 14px}
+body.team .profile .langs button{flex:1;min-height:40px;border-radius:99px;font-size:14.5px;font-weight:600}
+body.team .profile .langs button[aria-pressed=true]{background:var(--fill);color:var(--on);border-color:transparent}

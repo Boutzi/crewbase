@@ -1,4 +1,12 @@
 // Règles communes au serveur et aux pages (aucun accès au DOM ici).
+// Langue des pages des chefs : français (par défaut) ou anglais. Le serveur et la console restent en français.
+let L = 'fr';
+export const setLang = (l) => { L = l === 'en' ? 'en' : 'fr'; return L; };
+export const getLang = () => L;
+export const tr = (fr, en) => (L === 'en' ? en : fr);
+// « 3 plats » / « 3 dishes » : formes [singulier, pluriel] dans chaque langue.
+export const count = (n, fr, en) => `${n} ${(L === 'en' ? en : fr)[n > 1 ? 1 : 0]}`;
+export const slotName = (slot) => (L === 'en' ? { midi: 'lunch', soir: 'dinner' }[slot] || slot : slot);
 const weekday = (d) => new Date(d + 'T12:00:00Z').getUTCDay();
 // Heure de Paris -> instant réel, été comme hiver.
 function parisMs(date, time) {
@@ -44,19 +52,19 @@ export const groupsOf = (r, item) => (item.groups || []).map((g) => r.groups.fin
 export function problem(line, r, m, past = false) {
   if (line.free != null || past) return null; // saisie libre (même vide : elle est ignorée à l'envoi)
   const item = menuOf(r, m).flatMap((s) => s.items).find((i) => i.id === line.item);
-  if (!item) return 'Plus à la carte';
-  if (item.out) return 'Indisponible';
+  if (!item) return tr('Plus à la carte', 'No longer on the menu');
+  if (item.out) return tr('Indisponible', 'Unavailable');
   for (const g of groupsOf(r, item)) {
     const c = g.choices.find((x) => x.name === line.opts?.[g.id]);
-    if (!c) return `${g.name} à choisir`;
-    if (c.out) return `Indisponible : ${c.name}`;
+    if (!c) return tr(`${g.name} à choisir`, `Choose: ${g.name}`);
+    if (c.out) return tr(`Indisponible : ${c.name}`, `Unavailable: ${c.name}`);
   }
   return null;
 }
 export function label(line, r) {
   if (line.free) return line.free;
   const item = findItem(r, line.item);
-  if (!item) return line.name || 'Plat supprimé';
+  if (!item) return line.name || tr('Plat supprimé', 'Deleted dish');
   const o = groupsOf(r, item).map((g) => g.choices.find((c) => c.name === line.opts?.[g.id]) || { name: line.opts?.[g.id], none: !line.opts?.[g.id] })
     .filter((c) => !c.none).map((c) => c.name);
   return item.name + (o.length ? ` (${o.join(', ')})` : '');
@@ -90,8 +98,8 @@ export const isStale = (o, m) => o.lines.length > 0 && o.restaurantId !== m.rest
 export const problems = (o, m, r, past) => o.lines.filter((l) => problem(l, r, m, past));
 export const needsRedo = (o, m, r, past) => isStale(o, m) || problems(o, m, r, past).length > 0;
 
-export const euro = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
-export const hour = (t) => { if (!t) return ''; const [a, b] = t.split(':'); return `${+a}h${b === '00' ? '' : b}`; };
+export const euro = (n) => { const s = n.toLocaleString(L === 'en' ? 'en-GB' : 'fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); return L === 'en' ? '€' + s : s + ' €'; };
+export const hour = (t) => { if (!t) return ''; const [a, b] = t.split(':'); return L === 'en' ? `${+a}:${b}` : `${+a}h${b === '00' ? '' : b}`; };
 // Durée en minutes (0 = non précisée). Par défaut : 1h le midi, rien le soir.
 export const durationOf = (m) => (m.duration == null ? (m.slot === 'midi' ? 60 : 0) : Number(m.duration) || 0);
 // Heure de reprise « HH:MM », ou '' si l'heure ou la durée manque.
@@ -101,8 +109,8 @@ export function endOf(m, time) {
   return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
 }
 export const span = (m, time) => [time, endOf(m, time)].filter(Boolean).map(hour).join(' - ');
-export const dayName = (d) => { const s = new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); return s[0].toUpperCase() + s.slice(1); };
-export const mealName = (m) => `${dayName(m.date)}, ${m.slot}`;
+export const dayName = (d) => { const s = new Date(d + 'T12:00:00Z').toLocaleDateString(L === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); return s[0].toUpperCase() + s.slice(1); };
+export const mealName = (m) => `${dayName(m.date)}, ${slotName(m.slot)}`;
 export const mealShort = (m) => `${dayName(m.date).slice(0, 3)}. ${+m.date.slice(8)} ${m.slot}`;
 export const mapsUrl = (name, address) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name} ${address}`);
 
@@ -119,4 +127,4 @@ export function phoneNice(p) {
 export const fullName = (c) => [c?.first, c?.last].filter(Boolean).join(' ');
 // Nom utilisé avec les équipes : le surnom s'il y en a un, sinon le prénom.
 export const callName = (c) => c?.nick || c?.first || '';
-export const waContact = (contact, team) => `https://wa.me/${phoneIntl(contact.phone)}?text=` + encodeURIComponent(`Bonjour ${callName(contact)}, c'est l'équipe ${team} au sujet des repas :\n`);
+export const waContact = (contact, team) => `https://wa.me/${phoneIntl(contact.phone)}?text=` + encodeURIComponent(tr(`Bonjour ${callName(contact)}, c'est l'équipe ${team} au sujet des repas :\n`, `Hi ${callName(contact)}, it's the ${team} team about the meals:\n`));

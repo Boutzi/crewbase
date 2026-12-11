@@ -179,11 +179,22 @@ function mealHead(m, vs) {
 }
 
 // Message au chef d'équipe : relance si la commande manque ou est à refaire.
+// Rédigé dans la langue choisie par le chef.
 function remind(e, m) {
-  const hi = `Bonjour ${e.team.chef.first}, `, when = X.mealName(m).toLowerCase() + (e.both ? ` (service ${e.svc})` : '');
-  if (!e.o) return hi + `il manque la commande de ${e.team.name} pour le repas de ${when}.${e.v.deadline ? ` Merci de la passer avant ${X.hour(e.v.deadline)}` : ' Merci de la passer'} avec le lien de ton équipe.`;
-  if (e.redo) return hi + `la commande de ${e.team.name} pour le repas de ${when} est à refaire : ${e.stale ? 'le restaurant a changé' : 'un plat n’est plus disponible'}.`;
-  return hi;
+  const was = X.getLang(), en = X.setLang(e.team.chef.lang) === 'en';
+  try {
+    const when = X.mealName(m) + (e.both ? ` (${en ? 'sitting' : 'service'} ${e.svc})` : ''), at = e.v.deadline && X.hour(e.v.deadline);
+    if (en) {
+      const hi = `Hi ${e.team.chef.first}, `;
+      if (!e.o) return hi + `the ${e.team.name} order for ${when} is missing.${at ? ` Please place it before ${at}` : ' Please place it'} with your team’s link.`;
+      if (e.redo) return hi + `the ${e.team.name} order for ${when} needs to be redone: ${e.stale ? 'the restaurant has changed' : 'a dish is no longer available'}.`;
+      return hi;
+    }
+    const hi = `Bonjour ${e.team.chef.first}, `, lw = when.toLowerCase();
+    if (!e.o) return hi + `il manque la commande de ${e.team.name} pour le repas de ${lw}.${at ? ` Merci de la passer avant ${at}` : ' Merci de la passer'} avec le lien de ton équipe.`;
+    if (e.redo) return hi + `la commande de ${e.team.name} pour le repas de ${lw} est à refaire : ${e.stale ? 'le restaurant a changé' : 'un plat n’est plus disponible'}.`;
+    return hi;
+  } finally { X.setLang(was); }
 }
 function mealTrack(m, vs) {
   const two = vs.length > 1, all = Rep.entries(S, m), missing = all.filter((e) => !e.o), redo = all.filter((e) => e.redo);
@@ -481,7 +492,7 @@ function teamMenu(s) {
     return [h('div', { class: 'url' }, linkOf(s)),
     h('h3', { style: 'margin-top:16px' }, "Chef d'équipe"), c.el,
     h('button', { class: 'go wide', onclick: () => {
-      const v = c.read();
+      const v = { ...c.read(), lang: s.chef?.lang || 'fr' }; // la langue reste celle choisie par le chef
       if (!v.first || !v.last || !v.phone) return toast('Prénom, nom et téléphone requis');
       close(); change((x) => (x.services.find((y) => y.id === s.id).chef = v), 'Chef enregistré');
     } }, 'Enregistrer le chef'),
@@ -527,7 +538,7 @@ function viewTeams() {
     } }, n, h('button', { class: 'go', 'aria-label': 'Ajouter' }, svg(I.plus))),
     S.services.length ? h('div', { class: 'card list' }, S.services.map((s) => h('div', { class: 'team2', 'data-id': s.id },
       S.services.length > 1 && h('span', { class: 'grip', title: 'Glisser pour changer l’ordre', 'aria-hidden': 'true', onpointerdown: dragTeam }, svg(I.grip)),
-      h('div', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.first} ${s.chef.last}` : 'Chef inconnu')),
+      h('div', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.first} ${s.chef.last}${s.chef.lang === 'en' ? ' · 🇬🇧 anglais' : ''}` : 'Chef inconnu')),
       s.chef && X.phoneIntl(s.chef.phone) && h('a', { class: 'btn ib', href: 'https://wa.me/' + X.phoneIntl(s.chef.phone), target: '_blank', 'aria-label': 'WhatsApp à ' + s.chef.first, title: 'WhatsApp' }, svg(ICONS.whatsapp)),
       ibtn(I.copy, 'Copier le lien de ' + s.name, () => copy(linkOf(s))),
       ibtn(I.qr, 'QR code de ' + s.name, () => showQr(s)),

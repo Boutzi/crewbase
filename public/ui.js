@@ -1,3 +1,4 @@
+import { tr } from './shared.js';
 export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -19,9 +20,9 @@ export function toast(msg) {
 export async function api(path, { method = 'GET', body, headers = {}, raw } = {}) {
   let res;
   try { res = await fetch('/api/' + path, { method, headers: raw ? headers : { 'content-type': 'application/json', ...headers }, body: raw || (body && JSON.stringify(body)) }); }
-  catch { throw new Error('Pas de connexion, réessaie'); }
+  catch { throw new Error(tr('Pas de connexion, réessaie', 'No connection, try again')); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || 'Erreur, réessaie'), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.error || tr('Erreur, réessaie', 'Error, try again')), { status: res.status });
   return data;
 }
 export const ls = {
@@ -30,9 +31,9 @@ export const ls = {
 };
 export function stepper(value, set, name, max = 99) {
   return h('div', { class: 'step' },
-    value > 0 && h('button', { type: 'button', 'aria-label': `Retirer ${name}`, onclick: () => set(value - 1) }, '−'),
+    value > 0 && h('button', { type: 'button', 'aria-label': `${tr('Retirer', 'Remove')} ${name}`, onclick: () => set(value - 1) }, '−'),
     value > 0 && h('b', {}, String(value)),
-    h('button', { type: 'button', class: 'plus', disabled: value >= max, 'aria-label': `Ajouter ${name}`, onclick: () => set(value + 1) }, '+'));
+    h('button', { type: 'button', class: 'plus', disabled: value >= max, 'aria-label': `${tr('Ajouter', 'Add')} ${name}`, onclick: () => set(value + 1) }, '+'));
 }
 
 export const ICONS = {
@@ -98,7 +99,7 @@ export function setBrand(event) {
 export const brandInk = () => (brand.color.toLowerCase() === ARKANE ? ARKANE : hex(reach(rgb(brand.color), [0, 0, 0], [255, 255, 255], 4.5)));
 export const logo = (onclick) => {
   const img = h('img', { src: brand.logo, alt: brand.alt, width: 176, height: 75, class: brand.inv ? 'inv' : null });
-  return onclick ? h('button', { class: 'logo', 'aria-label': 'Accueil', title: 'Accueil', onclick }, img) : img;
+  return onclick ? h('button', { class: 'logo', 'aria-label': tr('Accueil', 'Home'), title: tr('Accueil', 'Home'), onclick }, img) : img;
 };
 // Pages sans données (accueil, mentions) : marque lue sur le serveur.
 export async function publicBrand() {
@@ -111,8 +112,10 @@ export async function publicBrand() {
 }
 
 // ---------- Footer de toutes les pages ----------
+// Rappelé après un changement de langue : le pied de page est alors remplacé.
 export function footer() {
-  const foot = h('footer', { class: 'foot' }, '© ' + new Date().getFullYear() + ' Joseph Girardi · ', h('a', { href: '/legal' }, 'Mentions légales et confidentialité'));
+  const foot = h('footer', { class: 'foot' }, '© ' + new Date().getFullYear() + ' Joseph Girardi · ', h('a', { href: tr('/legal', '/legal?lang=en') }, tr('Mentions légales et confidentialité', 'Legal notice & privacy')));
+  document.querySelector('body > footer.foot')?.remove();
   document.body.append(foot);
 }
 /* VERSION COMPLÈTE DU FOOTER, désactivée pour l'instant.

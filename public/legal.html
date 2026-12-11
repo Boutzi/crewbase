@@ -10,11 +10,13 @@ main.legal li{margin:4px 0}
 main.legal .mute{color:#6b7084;font-size:13.5px}
 main.legal .box{background:#0c1cd40d;border-radius:14px;padding:12px 16px;margin:12px 0}
 main.legal a{color:var(--brandink,#0c1cd4)}
+main.legal .switch{float:right;font-size:14px;margin-top:14px}
 @media (prefers-color-scheme:dark){main.legal h2{border-color:#fff2}main.legal .box{background:#ffffff0d}main.legal a{color:#a0aaff}}
 </style></head><body><main class="legal">
 <header class="brand"><a href="/"><img src="/logo_arkane_media.webp" alt="Arkane Media" width="176" height="75"></a></header>
+<div id="fr" lang="fr"><a class="switch" href="?lang=en" hreflang="en">🇬🇧 English</a>
 <h1>Mentions légales et confidentialité</h1>
-<p class="mute">Dernière mise à jour : 10 décembre 2026</p>
+<p class="mute">Dernière mise à jour : 11 décembre 2026</p>
 
 <div class="box">
 <p><b>En bref</b></p>
@@ -73,16 +75,94 @@ main.legal a{color:var(--brandink,#0c1cd4)}
 
 <h2 id="cookies">Cookies et stockage</h2>
 <ul>
-<li><b>Pages des équipes :</b> aucun cookie. Le téléphone garde seulement le brouillon de commande en cours, pour ne pas le perdre si la page se ferme.</li>
+<li><b>Pages des équipes :</b> aucun cookie. Le téléphone garde seulement la langue choisie et le brouillon de commande en cours, pour ne pas le perdre si la page se ferme.</li>
 <li><b>Console de l'organisateur :</b> un seul cookie de connexion, indispensable pour rester connecté.</li>
 </ul>
 <p>Ces éléments sont strictement nécessaires au fonctionnement du service : ils ne demandent pas de consentement. Aucun cookie de publicité, de mesure d'audience ou de réseau social n'est utilisé.</p>
-</main><script type="module">import { footer, publicBrand } from "/ui.js"; footer();
+</div>
+<div id="en" lang="en" hidden><a class="switch" href="?lang=fr" hreflang="fr">🇫🇷 Français</a>
+<h1>Legal notice and privacy</h1>
+<p class="mute">Last updated: 11 December 2026</p>
+
+<div class="box">
+<p><b>In short</b></p>
+<ul>
+<li>This tool is only used to organise the crews’ meals during an event.</li>
+<li>It only collects the name and phone number of each team leader, and the orders.</li>
+<li>This data is deleted automatically 7 days after the last meal.</li>
+<li>No advertising, no audience measurement, no trackers.</li>
+</ul>
+</div>
+
+<h2 id="mentions-en">Legal notice</h2>
+<h3>Publisher</h3>
+<p>Joseph Girardi, private individual. Personal, non-commercial tool to assist production management.<br>Contact: <a href="mailto:rgpd@arkaans.com">rgpd@arkaans.com</a></p>
+<h3>Publication director</h3>
+<p>Joseph Girardi</p>
+<h3>Host</h3>
+<p>Cloudflare, Inc.<br>101 Townsend St, San Francisco, CA 94107, United States<br>+1 650 319 8930 · <a href="https://www.cloudflare.com" rel="noopener">cloudflare.com</a></p>
+
+<h2 id="confidentialite-en">Privacy and personal data</h2>
+<h3>Data controller</h3>
+<p>Joseph Girardi, publisher and administrator of the tool, reachable at <a href="mailto:rgpd@arkaans.com">rgpd@arkaans.com</a>.</p>
+<p>For each event, the meals are organised by the person shown to the teams as their contact: Joseph Girardi himself, or a production manager he appoints, acting under his responsibility.<span id="orga-en"></span></p>
+
+<h3>Why this data?</h3>
+<p>To organise the meals of an event’s crews: collect the orders, pass them on to the restaurants, contact the team leader in case of a question or a missing order, and check the costs.</p>
+<p>Legal basis: the organiser’s legitimate interest in organising meals for the crews it hosts (Article 6(1)(f) GDPR).</p>
+
+<h3>What data?</h3>
+<ul>
+<li><b>Team leader:</b> first name, last name, phone number.</li>
+<li><b>The team’s orders:</b> dishes chosen, number of people, optional note. In the note, avoid naming a person together with health information: “1 gluten-free” is enough.</li>
+<li><b>Meal organiser:</b> contact name and phone number shown to the teams; IP address after a failed login to the console, kept for 24 hours at most to block repeated attempts.</li>
+<li><b>Host:</b> technical logs (IP address, date, page requested) kept by Cloudflare for the security of the service.</li>
+</ul>
+
+<h3>Who sees it?</h3>
+<ul>
+<li>Joseph Girardi, administrator of the tool.</li>
+<li>The event’s meal organiser, who has access to the console<span id="orga2-en"></span>.</li>
+<li>Restaurants receive the orders: team name, dishes, number of people, notes and the organiser’s contact. Never the team leaders’ names or phone numbers.</li>
+<li>The production company employing the organiser may receive the summary of meals and costs per team.</li>
+<li>Messages sent by the organiser go through WhatsApp when they choose that channel.</li>
+</ul>
+<p>The data is never sold or used for any other purpose.</p>
+
+<h3>How long?</h3>
+<p>Names, phone numbers and notes are <b>deleted automatically 7 days after the event’s last meal</b>, or earlier when the organiser closes the event. What remains afterwards, without any personal data: meals, restaurants, quantities and amounts, for archives and accounting.</p>
+
+<h3>Outside the European Union</h3>
+<p>The host, Cloudflare, is a US company. This transfer is covered by the EU–US Data Privacy Framework and the European Commission’s standard contractual clauses.</p>
+
+<h3>Your rights</h3>
+<p>You can ask to access, correct or delete your data, or object to its use, by writing to <a href="mailto:rgpd@arkaans.com">rgpd@arkaans.com</a>. Your first name, last name and phone number can also be changed at any time from your team’s page.</p>
+<p>If you disagree, you can lodge a complaint with the CNIL, the French data protection authority: <a href="https://www.cnil.fr/en/complaints" rel="noopener">cnil.fr/en/complaints</a>, or with the authority of your own country.</p>
+
+<h2 id="cookies-en">Cookies and storage</h2>
+<ul>
+<li><b>Team pages:</b> no cookies. The phone only keeps the chosen language and the order being drafted, so it is not lost if the page closes.</li>
+<li><b>Organiser’s console:</b> a single login cookie, needed to stay logged in.</li>
+</ul>
+<p>These are strictly necessary for the service to work: they do not require consent. No advertising, audience measurement or social network cookies are used.</p>
+</div>
+</main><script type="module">import { footer, publicBrand } from "/ui.js"; import { setLang } from "/shared.js";
+// Langue : ?lang=en, sinon celle choisie sur la page de l'équipe. Les ancres #confidentialite… suivent la langue.
+const q = new URLSearchParams(location.search).get('lang');
+let saved = null; try { saved = JSON.parse(localStorage.getItem('lang')); } catch {}
+const en = setLang(q || saved || 'fr') === 'en';
+document.documentElement.lang = en ? 'en' : 'fr';
+document.getElementById('fr').hidden = en; document.getElementById('en').hidden = !en;
+if (en && location.hash && document.getElementById(location.hash.slice(1) + '-en')) document.getElementById(location.hash.slice(1) + '-en').scrollIntoView();
+document.title = en ? 'Legal notice and privacy' : 'Mentions légales et confidentialité';
+footer();
 try {
   const d = await publicBrand();
   if (d.organizer) {
     const who = d.organizer + (d.role ? ` (${d.role})` : '');
     document.getElementById('orga').textContent = ` Événement en cours${d.event ? ` (${d.event})` : ''} : ${who}.`;
     document.getElementById('orga2').textContent = ` (en ce moment : ${who})`;
+    document.getElementById('orga-en').textContent = ` Current event${d.event ? ` (${d.event})` : ''}: ${who}.`;
+    document.getElementById('orga2-en').textContent = ` (currently: ${who})`;
   }
 } catch {}</script></body></html>

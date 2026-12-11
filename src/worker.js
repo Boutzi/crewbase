@@ -6,6 +6,29 @@ import { isPast, svcView, svcsOf, assigned, parseOrderId, phoneIntl, MAX_SVC, ne
 
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
 const fail = (error, status = 400) => json({ error }, status);
+// Messages d'erreur montrés aux chefs, en anglais quand leur page l'est (en-tête x-lang).
+const EN = {
+  "Ce lien n'est plus valable. Demande le lien de ton équipe à l'organisateur.": 'This link is no longer valid. Ask the organiser for your team’s link.',
+  'Cet événement est terminé. Merci et à bientôt !': 'This event is over. Thank you and see you soon!',
+  'Indique ton prénom, ton nom et un numéro de téléphone valable.': 'Enter your first name, last name and a valid phone number.',
+  "Ce repas n'existe plus": 'This meal no longer exists',
+  "Ton équipe n'est pas prévue pour ce repas.": 'Your team is not planned for this meal.',
+  "Ce service n'existe plus": 'This sitting no longer exists',
+  'Ce repas est verrouillé.': 'This meal is locked.',
+  'Ce repas est passé.': 'This meal is over.',
+  'Le restaurant vient de changer : refais ton choix.': 'The restaurant has just changed: please choose again.',
+  "Cette commande vient d'être modifiée ailleurs.": 'This order has just been changed on another device.',
+  'Choisis les plats dans la carte.': 'Choose the dishes from the menu.',
+  'Introuvable': 'Not found',
+};
+const PARTS = [[/^Plat supprimé/, 'Deleted dish'], [/ : plus à la carte$/, ': no longer on the menu'], [/ : Plus à la carte$/, ': no longer on the menu'], [/ : Indisponible : /, ': unavailable: '], [/ : Indisponible$/, ': unavailable'], [/ : (.+) à choisir$/, ': choose $1']];
+async function inLang(res, lang) {
+  if (lang !== 'en' || res.ok) return res;
+  const { error } = await res.clone().json().catch(() => ({}));
+  if (!error) return res;
+  const en = EN[error] ?? PARTS.reduce((t, [a, b]) => t.replace(a, b), error);
+  return json({ error: en }, res.status);
+}
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_FILE = 1_900_000; // une valeur stockée est limitée à 2 Mo
@@ -29,7 +52,7 @@ const DEFAULTS = {
 // Fiche du chef d'équipe, saisie à sa première visite : prénom, nom, téléphone international.
 function cleanChef(c) {
   if (!c) return null;
-  const chef = { first: text(c.first, 40), last: text(c.last, 40), phone: phoneIntl(c.phone) ? '+' + phoneIntl(c.phone) : '' };
+  const chef = { first: text(c.first, 40), last: text(c.last, 40), phone: phoneIntl(c.phone) ? '+' + phoneIntl(c.phone) : '', lang: c.lang === 'en' ? 'en' : 'fr' };
   return chef.first && chef.last && chef.phone ? chef : null;
 }
 // Contact des équipes (organisateur des repas) : prénom, nom, rôle, téléphone. Ancien format { name, phone } repris.
@@ -115,26 +138,30 @@ export class Store extends DurableObject {
     if (Date.now() >= at) await this.purge(); else await this.ctx.storage.setAlarm(at);
   }
 
+  // Routes des chefs d'équipe (lien secret dans l'en-tête x-team-token).
+  async chef(req, p, route) {
+    const token = req.headers.get('x-team-token') || '';
+    const team = token.length >= 32 && (await this.config()).services.find((s) => s.token === token);
+    if (!team) return fail("Ce lien n'est plus valable. Demande le lien de ton équipe à l'organisateur.", 403);
+    if ((await this.config()).closed) return fail("Cet événement est terminé. Merci et à bientôt !", 410);
+    if (route === 'GET /api/chef/state') return json(await this.teamState(team));
+    if (route === 'PUT /api/chef/order') return this.saveOrder(await req.json(), team, false);
+    if (route === 'PUT /api/chef/profile') {
+      const chef = cleanChef(await req.json());
+      if (!chef) return fail('Indique ton prénom, ton nom et un numéro de téléphone valable.');
+      const c = await this.config(), t = c.services.find((s) => s.id === team.id);
+      t.chef = chef; // sans changer la révision : l'admin ouvert ailleurs peut continuer
+      await this.ctx.storage.put('config', c);
+      return json(await this.teamState(t));
+    }
+    return fail('Introuvable', 404);
+  }
+
   async fetch(req) {
     if (!this.planned) { this.planned = true; await this.schedule(await this.config()); }
     const { pathname: p } = new URL(req.url);
     const route = `${req.method} ${p}`;
-    if (p.startsWith('/api/chef/')) {
-      const token = req.headers.get('x-team-token') || '';
-      const team = token.length >= 32 && (await this.config()).services.find((s) => s.token === token);
-      if (!team) return fail("Ce lien n'est plus valable. Demande le lien de ton équipe à l'organisateur.", 403);
-      if ((await this.config()).closed) return fail("Cet événement est terminé. Merci et à bientôt !", 410);
-      if (route === 'GET /api/chef/state') return json(await this.teamState(team));
-      if (route === 'PUT /api/chef/order') return this.saveOrder(await req.json(), team, false);
-      if (route === 'PUT /api/chef/profile') {
-        const chef = cleanChef(await req.json());
-        if (!chef) return fail('Indique ton prénom, ton nom et un numéro de téléphone valable.');
-        const c = await this.config(), t = c.services.find((s) => s.id === team.id);
-        t.chef = chef; // sans changer la révision : l'admin ouvert ailleurs peut continuer
-        await this.ctx.storage.put('config', c);
-        return json(await this.teamState(t));
-      }
-    }
+    if (p.startsWith('/api/chef/')) return inLang(await this.chef(req, p, route), req.headers.get('x-lang'));
     if (req.method === 'GET' && p.startsWith('/api/photo/')) {
       const f = await this.ctx.storage.get('photo:' + p.slice(11));
       return f ? new Response(f.data, { headers: { 'content-type': f.type, 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=86400' } }) : fail('Introuvable', 404);
