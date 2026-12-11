@@ -1,4 +1,4 @@
-import { h, toast, api, svg, ICONS, logo, footer, ls, setBrand, brandInk, brandVars, ARKANE, hex, hsl, rgb } from './ui.js';
+import { h, toast, api, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, hex, hsl, rgb } from './ui.js';
 import * as X from './shared.js';
 const tr = X.tr;
 // Langue de la console : réglage personnel, gardé sur l'appareil (par défaut, celle du navigateur).
@@ -77,7 +77,7 @@ const leave = () => !dirty || confirm(tr('Tu as des modifications non enregistr�
 function dialog(title, build) {
   const d = h('dialog', { onclose: () => d.remove() }, h('h3', {}, title));
   d.append(...[build(() => d.close())].flat(Infinity).filter(Boolean), h('button', { class: 'wide', onclick: () => d.close() }, tr('Fermer', 'Close')));
-  document.body.append(d); d.showModal();
+  openModal(d);
 }
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast(tr('Copié', 'Copied')); } catch { toast(tr('Copie impossible : sélectionne le texte', 'Can’t copy: select the text')); } }
 function download(name, content, type = 'text/csv') {

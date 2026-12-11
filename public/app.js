@@ -1,4 +1,4 @@
-import { h, toast, api, ls, stepper, svg, ICONS, logo, footer, setBrand } from './ui.js';
+import { h, toast, api, ls, openModal, stepper, svg, ICONS, logo, footer, setBrand } from './ui.js';
 import * as X from './shared.js';
 
 const root = document.getElementById('app');
@@ -145,7 +145,7 @@ function pick(item) {
           h('span', {}, c.name), c.out ? h('small', {}, tr('indisponible', 'unavailable')) : c.price ? h('small', {}, '+' + X.euro(c.price)) : null);
       })))),
       h('button', { class: 'go wide big' }, tr('Ajouter', 'Add')))));
-  document.body.append(d); d.showModal();
+  openModal(d);
 }
 
 function itemRow(item) {

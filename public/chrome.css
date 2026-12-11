@@ -45,3 +45,4 @@ button.logo img{display:block}
 /* Couleur de production claire (jaune, vert pomme…) : textes et logo sombres sur la couleur */
 html.brand-light dialog.qr header img{filter:brightness(0)}
 html.brand-light dialog.qr button.qclose{color:#14172a;background:#0000001a;border-color:#00000033}
+dialog:focus{outline:none}

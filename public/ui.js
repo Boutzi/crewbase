@@ -25,6 +25,13 @@ export async function api(path, { method = 'GET', body, headers = {}, raw } = {}
   if (!res.ok) throw Object.assign(new Error(data.error || tr('Erreur, réessaie', 'Error, try again')), { status: res.status });
   return data;
 }
+// Ouvre une fenêtre sans placer le curseur dans son premier champ : sur téléphone, le clavier ne s'ouvre
+// que si l'on touche un champ (consulter, renommer ou supprimer sans clavier qui surgit).
+export function openModal(d) {
+  d.tabIndex = -1; d.setAttribute('autofocus', '');
+  document.body.append(d); d.showModal();
+  if (d.contains(document.activeElement) && document.activeElement !== d) d.focus();
+}
 export const ls = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
