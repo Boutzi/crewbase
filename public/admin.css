@@ -163,3 +163,4 @@ body.ro .savebar,body.ro .addrow,body.ro .dashed{display:none!important}
 .impline span{display:grid}.impline small{font-size:12.5px}.impline.off{opacity:.55}
 .impline input{width:20px;height:20px;flex:none}
 body.ro .lockrow.title button{display:none}
+.evrow .evopen b{white-space:normal;overflow:visible;text-overflow:clip}
