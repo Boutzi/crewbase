@@ -1,4 +1,4 @@
-import { tr } from './shared.js';
+import { tr, getLang } from './shared.js';
 export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -19,7 +19,7 @@ export function toast(msg) {
 }
 export async function api(path, { method = 'GET', body, headers = {}, raw } = {}) {
   let res;
-  try { res = await fetch('/api/' + path, { method, headers: raw ? headers : { 'content-type': 'application/json', ...headers }, body: raw || (body && JSON.stringify(body)) }); }
+  try { res = await fetch('/api/' + path, { method, headers: raw ? { 'x-lang': getLang(), ...headers } : { 'content-type': 'application/json', 'x-lang': getLang(), ...headers }, body: raw || (body && JSON.stringify(body)) }); }
   catch { throw new Error(tr('Pas de connexion, réessaie', 'No connection, try again')); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || tr('Erreur, réessaie', 'Error, try again')), { status: res.status });

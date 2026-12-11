@@ -1,7 +1,9 @@
 // Récap restaurant, debrief et exports. S = état complet vu par l'admin.
 import * as X from './shared.js';
 
-const money = (c) => (c / 100).toFixed(2).replace('.', ',');
+const tr = X.tr;
+// Montant « 12,50 » (français) ou « 12.50 » (anglais), sans symbole.
+const money = (c) => { const s = (c / 100).toFixed(2); return X.getLang() === 'en' ? s : s.replace('.', ','); };
 const sum = (a) => a.reduce((t, x) => t + x, 0);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 // v : un service vu comme un repas (X.svcView).
@@ -21,14 +23,16 @@ export function entries(S, m, n) {
       if (!r) return null;
       const o = S.orders[X.orderId(m.id, team.id, k)], past = X.isPast(v), stale = !!o && X.isStale(o, v);
       return { team, svc: k, v, r, time: v.time, o, past, stale, both, redo: !!o && X.needsRedo(o, v, r, past),
-        name: both ? `${team.name} (service ${k})` : team.name,
+        name: both ? `${team.name} (${tr('service', 'sitting')} ${k})` : team.name,
         lines: !o || stale ? [] : o.lines.filter((l) => !X.problem(l, r, v, past)) };
     }).filter(Boolean);
   });
 }
 
 // ---------- Message au restaurant : un par service, toutes équipes confondues ----------
-export function restoText(S, m, n) {
+// Toujours en français : le restaurant est en France (une langue par restaurant viendra plus tard).
+export const restoText = (S, m, n) => X.withLang('fr', () => restoTextFr(S, m, n));
+function restoTextFr(S, m, n) {
   const v = X.svcView(m, n), r = restOf(S, v);
   if (!r) return '';
   const rank = X.menuOf(r, v).flatMap((s) => s.items).map((i) => i.id), lines = new Map(), notes = [];
@@ -57,8 +61,8 @@ export function detailText(S, m) {
   const two = views(S, m).length > 1;
   return [`${X.mealName(m)} : ${restNames(S, m)}`, ...entries(S, m).filter((e) => e.o?.lines.length && !e.stale).flatMap((e) => {
     const cost = sum(e.lines.map((l) => X.cents(l, e.r) * l.qty));
-    return ['', [e.name + (two ? ` – ${e.r.name}` : ''), `${e.o.people} pers.`, cost && X.euro(cost / 100)].filter(Boolean).join(' · '),
-      ...e.o.lines.map((l) => `• ${l.qty} × ${X.label(l, e.r)}${e.lines.includes(l) ? '' : ' (À REFAIRE)'}`), ...(e.o.note ? ['💬 Remarque : ' + e.o.note] : [])];
+    return ['', [e.name + (two ? ` – ${e.r.name}` : ''), tr(`${e.o.people} pers.`, `${e.o.people} ppl`), cost && X.euro(cost / 100)].filter(Boolean).join(' · '),
+      ...e.o.lines.map((l) => `• ${l.qty} × ${X.label(l, e.r)}${e.lines.includes(l) ? '' : tr(' (À REFAIRE)', ' (TO REDO)')}`), ...(e.o.note ? [tr('💬 Remarque : ', '💬 Note: ') + e.o.note] : [])];
   })].join('\n');
 }
 
@@ -81,39 +85,40 @@ export const unpriced = (S, m) => sum(bill(S, m).map((b) => b.unpriced));
 const svcLines = (S, m, n) => entries(S, m, n).flatMap((e) => e.lines.map((l) => ({ qty: l.qty, unit: X.cents(l, e.r) })));
 export const svcTotal = (S, m, n) => sum(svcLines(S, m, n).map((x) => x.unit * x.qty));
 export const svcUnpriced = (S, m, n) => sum(svcLines(S, m, n).filter((x) => !x.unit).map((x) => x.qty));
-export const noPrice = (n) => `⚠️ ${n} article${n > 1 ? 's' : ''} sans prix, non compté${n > 1 ? 's' : ''}`;
+export const noPrice = (n) => tr(`⚠️ ${n} article${n > 1 ? 's' : ''} sans prix, non compté${n > 1 ? 's' : ''}`, `⚠️ ${n} item${n > 1 ? 's' : ''} without a price, not counted`);
 
 export function debrief(S, date) {
   const meals = active(S).filter((m) => m.date === date);
-  const out = [`REPAS DU ${X.dayName(date).toUpperCase()} ${date.slice(0, 4)}`];
+  const cur = (c) => (X.getLang() === 'en' ? '€' + money(c) : money(c) + ' €');
+  const out = [tr(`REPAS DU ${X.dayName(date).toUpperCase()} ${date.slice(0, 4)}`, `MEALS – ${X.dayName(date).toUpperCase()} ${date.slice(0, 4)}`)];
   let total = 0;
   for (const m of meals) {
     const b = bill(S, m), t = sum(b.map((x) => x.total)), u = unpriced(S, m);
     total += t;
-    out.push('', `${cap(m.slot)} - ${restNames(S, m)}`, ...(b.length ? b.map((x) => `${x.team.name} : ${money(x.total)} €`) : ['Aucune commande']));
-    if (b.length) out.push(`Total ${m.slot} : ${money(t)} €`);
+    out.push('', `${cap(X.slotName(m.slot))} - ${restNames(S, m)}`, ...(b.length ? b.map((x) => `${x.team.name}${tr(' : ', ': ')}${cur(x.total)}`) : [tr('Aucune commande', 'No orders')]));
+    if (b.length) out.push(`Total ${X.slotName(m.slot)}${tr(' : ', ': ')}${cur(t)}`);
     if (u) out.push(noPrice(u));
   }
-  if (!meals.length) out.push('', 'Aucun repas prévu');
-  return [...out, '', `TOTAL DU JOUR : ${money(total)} €`].join('\n');
+  if (!meals.length) out.push('', tr('Aucun repas prévu', 'No meals planned'));
+  return [...out, '', `${tr('TOTAL DU JOUR : ', 'DAY TOTAL: ')}${cur(total)}`].join('\n');
 }
 
 const cell = (v) => { v = String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[;"\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v; };
 export const toCsv = (rows) => '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
 export function fullCsv(S) {
-  const rows = [['Date', 'Repas', 'Équipe', 'Restaurant', 'Article', 'Quantité', 'Prix unitaire (€)', 'Sous-total (€)']], days = new Map(), blank = ['', '', '', '', ''];
+  const rows = [[tr('Date', 'Date'), tr('Repas', 'Meal'), tr('Équipe', 'Team'), 'Restaurant', tr('Article', 'Item'), tr('Quantité', 'Quantity'), tr('Prix unitaire (€)', 'Unit price (€)'), tr('Sous-total (€)', 'Subtotal (€)')]], days = new Map(), blank = ['', '', '', '', ''];
   for (const m of active(S)) {
     const date = m.date.split('-').reverse().join('/');
-    for (const b of bill(S, m)) for (const x of b.rows) rows.push([date, cap(m.slot), b.team.name, x.rest, x.name, x.qty, x.unit ? money(x.unit) : 'prix manquant', money(x.unit * x.qty)]);
+    for (const b of bill(S, m)) for (const x of b.rows) rows.push([date, cap(X.slotName(m.slot)), b.team.name, x.rest, x.name, x.qty, x.unit ? money(x.unit) : tr('prix manquant', 'no price'), money(x.unit * x.qty)]);
     days.set(date, (days.get(date) || 0) + mealTotal(S, m));
   }
   rows.push(['', '', ...blank, '']);
-  for (const [d, t] of days) rows.push([d, 'Total du jour', ...blank, money(t)]);
-  rows.push(['', 'TOTAL GÉNÉRAL', ...blank, money(sum([...days.values()]))]);
+  for (const [d, t] of days) rows.push([d, tr('Total du jour', 'Day total'), ...blank, money(t)]);
+  rows.push(['', tr('TOTAL GÉNÉRAL', 'GRAND TOTAL'), ...blank, money(sum([...days.values()]))]);
   return toCsv(rows);
 }
 export function mealCsv(S, m) {
-  return toCsv([['Service', 'Restaurant', 'Équipe', 'Plat', 'Quantité', 'Remarque'],
+  return toCsv([[tr('Service', 'Sitting'), 'Restaurant', tr('Équipe', 'Team'), tr('Plat', 'Dish'), tr('Quantité', 'Quantity'), tr('Remarque', 'Note')],
     ...entries(S, m).flatMap((e) => e.lines.map((l, i) => [e.svc, e.r.name, e.name, X.label(l, e.r), l.qty, i ? '' : e.o.note]))]);
 }
 

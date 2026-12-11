@@ -1,5 +1,11 @@
-import { h, toast, api, svg, ICONS, logo, footer, setBrand, brandInk, brandVars, ARKANE, hex, hsl, rgb } from './ui.js';
+import { h, toast, api, svg, ICONS, logo, footer, ls, setBrand, brandInk, brandVars, ARKANE, hex, hsl, rgb } from './ui.js';
 import * as X from './shared.js';
+const tr = X.tr;
+// Langue de la console : réglage personnel, gardé sur l'appareil (par défaut, celle du navigateur).
+function useLang(l) { X.setLang(l); ls.set('adminLang', X.getLang()); document.documentElement.lang = X.getLang(); footer(); }
+useLang(ls.get('adminLang') || (/^fr\b/i.test(navigator.language || 'fr') ? 'fr' : 'en'));
+const LANGS = [['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English']];
+const langSeg = (after) => h('div', { class: 'seg langseg', role: 'group', 'aria-label': tr('Langue', 'Language') }, LANGS.map(([l, flag, name]) => h('button', { type: 'button', 'aria-pressed': String(X.getLang() === l), onclick: () => { if (X.getLang() !== l && leave()) { useLang(l); after(); } } }, flag + ' ' + name)));
 import * as Rep from './reports.js';
 import * as Bil from './bilan.js';
 import { generate, correction } from './lean-qr.js';
@@ -21,7 +27,7 @@ const num = (v) => parseFloat(String(v).replace(',', '.')) || 0;
 const linkOf = (t) => `${location.origin}/e#${t.token}`;
 const today = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Paris' });
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+const fmtDate = (t, o) => new Date(t).toLocaleString(X.getLang() === 'en' ? 'en-GB' : 'fr-FR', o);
 
 const I = {
   meal: '<path fill="currentColor" d="M7 2h1.6v6.2h1V2h1.6v6.2h1V2h1.6v7.4a3 3 0 0 1-2.4 2.9V22H9.6v-9.7A3 3 0 0 1 7 9.4V2Zm10.5 0c1.4 0 2.5 2.4 2.5 6v5h-2.2v9H16V2.3c.5-.2 1-.3 1.5-.3Z"/>',
@@ -55,7 +61,7 @@ async function run(fn, msg) {
   }
   busy = false; render(); return ok;
 }
-const change = (fn, msg = 'Enregistré') => run(() => {
+const change = (fn, msg = tr('Enregistré', 'Saved')) => run(() => {
   const { orders, archives, ...c } = structuredClone(S);
   c.services.forEach((s) => delete s.chef); // le serveur garde le chef, sauf s'il est modifié ici
   fn(c);
@@ -66,14 +72,14 @@ const inMeal = (id, fn, msg) => change((c) => fn(c.meals.find((m) => m.id === id
 
 // Une saisie non enregistrée fait apparaître la barre « Enregistrer » et protège contre un départ par erreur.
 const markDirty = () => { dirty = true; document.body.classList.add('dirty'); };
-const leave = () => !dirty || confirm('Tu as des modifications non enregistrées. Les abandonner ?');
+const leave = () => !dirty || confirm(tr('Tu as des modifications non enregistrées. Les abandonner ?', 'You have unsaved changes. Discard them?'));
 
 function dialog(title, build) {
   const d = h('dialog', { onclose: () => d.remove() }, h('h3', {}, title));
-  d.append(...[build(() => d.close())].flat(Infinity).filter(Boolean), h('button', { class: 'wide', onclick: () => d.close() }, 'Fermer'));
+  d.append(...[build(() => d.close())].flat(Infinity).filter(Boolean), h('button', { class: 'wide', onclick: () => d.close() }, tr('Fermer', 'Close')));
   document.body.append(d); d.showModal();
 }
-async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Copié'); } catch { toast('Copie impossible : sélectionne le texte'); } }
+async function copy(t) { try { await navigator.clipboard.writeText(t); toast(tr('Copié', 'Copied')); } catch { toast(tr('Copie impossible : sélectionne le texte', 'Can’t copy: select the text')); } }
 function download(name, content, type = 'text/csv') {
   const url = URL.createObjectURL(new Blob([content], { type: type + ';charset=utf-8' }));
   const a = h('a', { href: url, download: name, hidden: true });
@@ -87,43 +93,43 @@ const ibtn = (icon, label, onclick, cls = '') => h('button', { class: 'ib ' + cl
 const sw = (on, set, label) => h('input', { type: 'checkbox', class: 'switch', checked: on, 'aria-label': label, oninput: (e) => e.stopPropagation(), onchange: (e) => { e.target.blur(); set(e.target.checked); } });
 
 // ---------- Onglet Repas ----------
-const back = (v) => X.hour(v.time) + (X.endOf(v, v.time) ? ` (reprise à ${X.hour(X.endOf(v, v.time))})` : '');
+const back = (v) => X.hour(v.time) + (X.endOf(v, v.time) ? tr(` (reprise à ${X.hour(X.endOf(v, v.time))})`, ` (back at ${X.hour(X.endOf(v, v.time))})`) : '');
 function inviteText(m) {
   const vs = Rep.views(S, m), two = vs.length > 1;
-  return [`*Repas ${X.mealName(m).toLowerCase()}*`, ...vs.flatMap((v) => {
+  return [tr(`*Repas ${X.mealName(m).toLowerCase()}*`, `*Meal: ${X.mealName(m)}*`), ...vs.flatMap((v) => {
     const r = R(v.restaurantId);
-    return ['', (two ? `*Service ${v.svc}* : ` : '') + r.name + (!v.mode && r.address ? `, ${r.address}` : ''), v.mode ? `Repas apporté : ${S.event.place}` : null,
-      v.time ? `${v.mode ? 'Repas' : 'Rendez-vous sur place'} à ${back(v)}` : null, v.deadline ? `Commande à passer avant ${X.hour(v.deadline)}` : null, v.info || null];
-  }), '', 'Choisissez vos plats avec le lien de votre équipe.'].filter((x) => x || x === '').join('\n');
+    return ['', (two ? tr(`*Service ${v.svc}* : `, `*Sitting ${v.svc}*: `) : '') + r.name + (!v.mode && r.address ? `, ${r.address}` : ''), v.mode ? tr(`Repas apporté : ${S.event.place}`, `Meal brought to: ${S.event.place}`) : null,
+      v.time ? (v.mode ? tr(`Repas à ${back(v)}`, `Meal at ${back(v)}`) : tr(`Rendez-vous sur place à ${back(v)}`, `Meet at the restaurant at ${back(v)}`)) : null, v.deadline ? tr(`Commande à passer avant ${X.hour(v.deadline)}`, `Order before ${X.hour(v.deadline)}`) : null, v.info || null];
+  }), '', tr('Choisissez vos plats avec le lien de votre équipe.', 'Choose your dishes with your team’s link.')].filter((x) => x || x === '').join('\n');
 }
-const MODES = [['', 'Sur place'], ['emporter', 'À emporter'], ['livraison', 'Livraison']];
+const MODES = () => [['', tr('Sur place', 'Dine-in')], ['emporter', tr('À emporter', 'Takeaway')], ['livraison', tr('Livraison', 'Delivery')]];
 const MINS = [0, 30, 45, 60, 75, 90, 105, 120, 150, 180];
-const modeName = (v) => ({ emporter: 'À emporter', livraison: 'Livraison' }[v.mode] || 'Sur place');
+const modeName = (v) => ({ emporter: tr('À emporter', 'Takeaway'), livraison: tr('Livraison', 'Delivery') }[v.mode] || tr('Sur place', 'Dine-in'));
 // Résumé d'un service sur une ligne : « Bellagio · Sur place · 12h - 13h · avant 11h30 ».
-const svcLine = (v, m) => [R(v.restaurantId)?.name || 'Aucun restaurant', v.restaurantId && modeName(v), v.time && X.span({ ...v, slot: m.slot }, v.time), v.deadline && 'avant ' + X.hour(v.deadline)].filter(Boolean).join(' · ');
+const svcLine = (v, m) => [R(v.restaurantId)?.name || tr('Aucun restaurant', 'No restaurant'), v.restaurantId && modeName(v), v.time && X.span({ ...v, slot: m.slot }, v.time), v.deadline && tr('avant ', 'by ') + X.hour(v.deadline)].filter(Boolean).join(' · ');
 // Champs d'un service. sv : ses réglages ; onChange : prévient la liste des équipes (libellés).
 function serviceFields(sv, m, onChange) {
   const f = {}, timeText = h('span', {}), pickText = h('span', {});
-  f.restaurantId = h('select', { onchange: onChange }, h('option', { value: '' }, 'Aucun (service masqué)'), S.restaurants.map((x) => h('option', { value: x.id, selected: x.id === sv.restaurantId }, x.name)));
-  f.mode = h('select', { onchange: () => sync() }, MODES.map(([v, t]) => h('option', { value: v, selected: v === (sv.mode || '') }, t)));
+  f.restaurantId = h('select', { onchange: onChange }, h('option', { value: '' }, tr('Aucun (service masqué)', 'None (sitting hidden)')), S.restaurants.map((x) => h('option', { value: x.id, selected: x.id === sv.restaurantId }, x.name)));
+  f.mode = h('select', { onchange: () => sync() }, MODES().map(([v, t]) => h('option', { value: v, selected: v === (sv.mode || '') }, t)));
   f.time = h('input', { type: 'time', value: sv.time || '', onchange: onChange });
-  f.duration = h('select', {}, MINS.map((n) => h('option', { value: n, selected: n === X.durationOf({ ...sv, slot: m.slot }) }, !n ? 'Non précisée' : n < 60 ? n + ' min' : X.hour(`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`))));
+  f.duration = h('select', {}, MINS.map((n) => h('option', { value: n, selected: n === X.durationOf({ ...sv, slot: m.slot }) }, !n ? tr('Non précisée', 'Not set') : n < 60 ? n + ' min' : X.hour(`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`))));
   f.deadline = h('input', { type: 'time', value: sv.deadline || '' });
   f.pickup = h('input', { type: 'time', value: sv.pickup || '' });
-  f.info = h('textarea', { value: sv.info || '', maxlength: 500, rows: 3, placeholder: 'Ex. Entrée par la terrasse' });
+  f.info = h('textarea', { value: sv.info || '', maxlength: 500, rows: 3, placeholder: tr('Ex. Entrée par la terrasse', 'E.g. Enter through the terrace') });
   const pickup = h('label', {}, pickText, f.pickup);
   const sync = () => {
     const v = f.mode.value;
-    timeText.textContent = v ? 'Heure du repas' : 'Rendez-vous';
-    pickText.textContent = v === 'emporter' ? 'Heure de retrait' : 'Heure de livraison';
+    timeText.textContent = v ? tr('Heure du repas', 'Meal time') : tr('Rendez-vous', 'Meeting time');
+    pickText.textContent = v === 'emporter' ? tr('Heure de retrait', 'Pickup time') : tr('Heure de livraison', 'Delivery time');
     pickup.hidden = !v;
   };
   sync();
   return {
     el: [h('div', { class: 'two' }, h('label', {}, 'Restaurant', f.restaurantId), h('label', {}, 'Mode', f.mode)),
-      h('div', { class: 'two' }, h('label', {}, timeText, f.time), h('label', {}, 'Durée', f.duration)),
-      h('div', { class: 'two' }, h('label', {}, 'Commande avant', f.deadline), pickup),
-      h('label', {}, 'Info pour les équipes', f.info)],
+      h('div', { class: 'two' }, h('label', {}, timeText, f.time), h('label', {}, tr('Durée', 'Duration'), f.duration)),
+      h('div', { class: 'two' }, h('label', {}, tr('Commande avant', 'Order before'), f.deadline), pickup),
+      h('label', {}, tr('Info pour les équipes', 'Info for the teams'), f.info)],
     read: () => Object.fromEntries(Object.entries(f).map(([k, x]) => [k, k === 'duration' ? Number(x.value) : x.value.trim()])),
   };
 }
@@ -131,7 +137,7 @@ function serviceFields(sv, m, onChange) {
 function serviceCard(n, s, m, open, extra) {
   const line = h('span', {}, svcLine(s.read(), m));
   const d = h('details', { class: 'card svc', open, oninput: () => (line.textContent = svcLine(s.read(), m)), onchange: () => (line.textContent = svcLine(s.read(), m)) },
-    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, 'Service ' + n), line)), s.el, extra);
+    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, tr('Service ', 'Sitting ') + n), line)), s.el, extra);
   return d;
 }
 // Équipes du repas et service de chacune. svcs() : les champs des services affichés.
@@ -143,15 +149,15 @@ function teamPicker(m, svcs) {
   const mine = (id) => { const n = svcs().length, l = (a[id] || [1]).filter((k) => k <= n); return l.length ? l : [1]; };
   const flip = (id, k) => { const l = mine(id); a[id] = l.includes(k) ? (l.length > 1 ? l.filter((x) => x !== k) : l) : [...l, k].sort(); touch(); };
   const draw = () => {
-    count.textContent = `${sel.size} sur ${S.services.length}`;
+    count.textContent = tr(`${sel.size} sur ${S.services.length}`, `${sel.size} of ${S.services.length}`);
     box.replaceChildren(...S.services.map((t) => h('div', { class: 'team' },
-      h('div', { class: 'tline' }, h('b', {}, t.name), sw(sel.has(t.id), (on) => { on ? sel.add(t.id) : sel.delete(t.id); touch(); }, (sel.has(t.id) ? 'Retirer ' : 'Inviter ') + t.name)),
-      sel.has(t.id) && svcs().length > 1 && h('div', { class: 'svcpick', role: 'group', 'aria-label': 'Services de ' + t.name },
+      h('div', { class: 'tline' }, h('b', {}, t.name), sw(sel.has(t.id), (on) => { on ? sel.add(t.id) : sel.delete(t.id); touch(); }, (sel.has(t.id) ? tr('Retirer ', 'Remove ') : tr('Inviter ', 'Invite ')) + t.name)),
+      sel.has(t.id) && svcs().length > 1 && h('div', { class: 'svcpick', role: 'group', 'aria-label': tr('Services de ', 'Sittings of ') + t.name },
         svcs().map((_, i) => h('button', { type: 'button', 'aria-pressed': String(mine(t.id).includes(i + 1)), title: tip(i + 1), onclick: () => flip(t.id, i + 1) }, `S${i + 1}`))))));
   };
   draw();
-  const el = h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, 'Équipes'), count), h('button', { type: 'button', class: 'link', onclick: () => { S.services.forEach((t) => sel.add(t.id)); touch(); } }, 'Tout cocher')),
-    S.services.length ? box : h('p', { class: 'mute' }, 'Aucune équipe'));
+  const el = h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, tr('Équipes', 'Teams')), count), h('button', { type: 'button', class: 'link', onclick: () => { S.services.forEach((t) => sel.add(t.id)); touch(); } }, tr('Tout cocher', 'Select all'))),
+    S.services.length ? box : h('p', { class: 'mute' }, tr('Aucune équipe', 'No teams')));
   return { el, draw, value: () => ({ teams: [...sel], assign: Object.fromEntries([...sel].map((t) => [t, mine(t)]).filter(([, l]) => l.join() !== '1')) }) };
 }
 
@@ -166,16 +172,16 @@ function mealPicker() {
 function limitTag(v) {
   const left = X.minutesLeft(v);
   if (left == null || X.isPast(v)) return null;
-  return left <= 0 ? h('span', { class: 'tag red' }, 'Heure limite passée') : left <= 60 ? h('span', { class: 'tag' }, `${left} min avant la limite`) : null;
+  return left <= 0 ? h('span', { class: 'tag red' }, tr('Heure limite passée', 'Deadline passed')) : left <= 60 ? h('span', { class: 'tag' }, tr(`${left} min avant la limite`, `${left} min to the deadline`)) : null;
 }
 function mealHead(m, vs) {
   const lock = h('button', { class: 'lockbtn' + (m.locked ? ' on' : ''), 'aria-pressed': String(!!m.locked),
-    onclick: () => (dirty ? toast("Enregistre d'abord le repas") : inMeal(m.id, (x) => (x.locked = !m.locked), m.locked ? 'Repas déverrouillé' : 'Repas verrouillé')) },
-  svg(ICONS.lock), m.locked ? 'Verrouillé' : 'Verrouiller');
+    onclick: () => (dirty ? toast(tr("Enregistre d'abord le repas", 'Save the meal first')) : inMeal(m.id, (x) => (x.locked = !m.locked), m.locked ? tr('Repas déverrouillé', 'Meal unlocked') : tr('Repas verrouillé', 'Meal locked'))) },
+  svg(ICONS.lock), m.locked ? tr('Verrouillé', 'Locked') : tr('Verrouiller', 'Lock'));
   return h('div', { class: 'mhead' },
     h('div', { class: 'lockrow' }, h('h1', {}, X.mealName(m)), lock),
     vs.length ? vs.map((v) => h('div', { class: 'svcl' }, vs.length > 1 && h('b', {}, `S${v.svc}`), h('span', {}, svcLine(v, m)), limitTag(v)))
-      : h('p', { class: 'mute' }, 'Non publié'));
+      : h('p', { class: 'mute' }, tr('Non publié', 'Not published')));
 }
 
 // Message au chef d'équipe : relance si la commande manque ou est à refaire.
@@ -204,54 +210,54 @@ function mealTrack(m, vs) {
   const rows = [...all].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
   const out = [
     h('div', { class: 'card prog' },
-      h('div', { class: 'lockrow' }, h('div', {}, h('span', { class: 'big' }, `${done}`), h('span', { class: 'of' }, ` / ${all.length}`), h('div', { class: 'mute' }, 'équipes ont répondu')),
-        h('div', { class: 'stats' }, h('div', {}, h('b', {}, people), h('span', {}, 'pers.')), h('div', {}, h('b', {}, plats), h('span', {}, 'plats')), drinks > 0 && h('div', {}, h('b', {}, drinks), h('span', {}, 'boiss.')))),
+      h('div', { class: 'lockrow' }, h('div', {}, h('span', { class: 'big' }, `${done}`), h('span', { class: 'of' }, ` / ${all.length}`), h('div', { class: 'mute' }, tr('équipes ont répondu', 'teams have replied'))),
+        h('div', { class: 'stats' }, h('div', {}, h('b', {}, people), h('span', {}, tr('pers.', 'ppl'))), h('div', {}, h('b', {}, plats), h('span', {}, tr('plats', 'dishes'))), drinks > 0 && h('div', {}, h('b', {}, drinks), h('span', {}, tr('boiss.', 'drinks'))))),
       h('div', { class: 'meter', role: 'progressbar', 'aria-valuenow': done, 'aria-valuemax': all.length }, h('i', { style: `width:${all.length ? (100 * done) / all.length : 0}%` }))),
-    h('a', { class: 'btn wide', href: wa(inviteText(m)), target: '_blank' }, svg(ICONS.whatsapp), 'Annoncer le repas'),
+    h('a', { class: 'btn wide', href: wa(inviteText(m)), target: '_blank' }, svg(ICONS.whatsapp), tr('Annoncer le repas', 'Announce the meal')),
   ];
-  for (const v of vs) if (!X.visibleMenu(R(v.restaurantId), v).length) out.push(h('div', { class: 'warn' }, `${two ? `S${v.svc} · ` : ''}${R(v.restaurantId).name} : carte vide ce jour-là, plats saisis à la main sans prix`));
+  for (const v of vs) if (!X.visibleMenu(R(v.restaurantId), v).length) out.push(h('div', { class: 'warn' }, `${two ? `S${v.svc} · ` : ''}${R(v.restaurantId).name}${tr(' : carte vide ce jour-là, plats saisis à la main sans prix', ': empty menu that day, dishes typed by hand without prices')}`));
   if (redo.length) {
-    const list = redo.map((e) => `${e.name} : ${e.stale ? 'le restaurant a changé' : X.problems(e.o, e.v, e.r, e.past).map((l) => `${l.qty} × ${X.label(l, e.r)} (${X.problem(l, e.r, e.v, e.past)})`).join(', ')}`);
-    out.push(h('div', { class: 'warn' }, 'À refaire, non comptés :', list.map((t) => h('div', {}, t))));
+    const list = redo.map((e) => `${e.name}${tr(' : ', ': ')}${e.stale ? tr('le restaurant a changé', 'the restaurant has changed') : X.problems(e.o, e.v, e.r, e.past).map((l) => `${l.qty} × ${X.label(l, e.r)} (${X.problem(l, e.r, e.v, e.past)})`).join(', ')}`);
+    out.push(h('div', { class: 'warn' }, tr('À refaire, non comptés :', 'To redo, not counted:'), list.map((t) => h('div', {}, t))));
   }
-  if (!all.length) return [...out, empty('Aucune équipe invitée')];
+  if (!all.length) return [...out, empty(tr('Aucune équipe invitée', 'No teams invited'))];
   out.push(h('div', { class: 'card list' }, rows.map((e) => {
     const key = `${e.team.id}:${e.svc}`, open = openRow === key;
-    const [t, c] = !e.o ? ['En attente', ''] : e.redo ? ['À refaire', 'red'] : e.o.lines.length ? [`${e.o.people} pers.`, 'green'] : ['Ne mange pas', 'off'];
+    const [t, c] = !e.o ? [tr('En attente', 'Waiting'), ''] : e.redo ? [tr('À refaire', 'To redo'), 'red'] : e.o.lines.length ? [tr(`${e.o.people} pers.`, `${e.o.people} ppl`), 'green'] : [tr('Ne mange pas', 'Not eating'), 'off'];
     const chef = e.team.chef, ping = chef && X.phoneIntl(chef.phone);
     return h('div', { class: 'trow' + (open ? ' open' : '') }, h('div', { class: 'ttop' },
       h('button', { class: 'thead', 'aria-expanded': String(open), onclick: () => { openRow = open ? null : key; render(); } },
-        h('span', { class: 'sum' }, h('b', {}, e.team.name), two && h('span', {}, `Service ${e.svc}`)), h('span', { class: 'tag ' + c }, t)),
-      ping && h('a', { class: 'btn ib ' + (!e.o || e.redo ? 'wa' : ''), href: `https://wa.me/${ping}?text=` + encodeURIComponent(remind(e, m)), target: '_blank', 'aria-label': 'WhatsApp à ' + chef.first, title: 'WhatsApp à ' + chef.first }, svg(ICONS.whatsapp))),
+        h('span', { class: 'sum' }, h('b', {}, e.team.name), two && h('span', {}, tr('Service ', 'Sitting ') + e.svc)), h('span', { class: 'tag ' + c }, t)),
+      ping && h('a', { class: 'btn ib ' + (!e.o || e.redo ? 'wa' : ''), href: `https://wa.me/${ping}?text=` + encodeURIComponent(remind(e, m)), target: '_blank', 'aria-label': tr('WhatsApp à ', 'WhatsApp ') + chef.first, title: tr('WhatsApp à ', 'WhatsApp ') + chef.first }, svg(ICONS.whatsapp))),
       open && h('div', { class: 'tdet' },
-        e.o?.lines.length > 0 && (e.stale ? h('p', { class: 'mute' }, 'Commande pour un autre restaurant') : h('ul', {}, e.o.lines.map((l) => h('li', {}, h('b', {}, l.qty + ' × '), X.label(l, e.r))))),
-        e.o?.note && h('p', { class: 'note' }, '💬 Remarque : ' + e.o.note),
-        !e.o && h('p', { class: 'mute' }, 'Pas encore de commande.'),
-        h('a', { class: 'btn wide', href: `/e?repas=${m.id}:${e.svc}#admin=${e.team.id}` }, e.o ? 'Modifier sa commande' : 'Commander à sa place')));
+        e.o?.lines.length > 0 && (e.stale ? h('p', { class: 'mute' }, tr('Commande pour un autre restaurant', 'Order for another restaurant')) : h('ul', {}, e.o.lines.map((l) => h('li', {}, h('b', {}, l.qty + ' × '), X.label(l, e.r))))),
+        e.o?.note && h('p', { class: 'note' }, tr('💬 Remarque : ', '💬 Note: ') + e.o.note),
+        !e.o && h('p', { class: 'mute' }, tr('Pas encore de commande.', 'No order yet.')),
+        h('a', { class: 'btn wide', href: `/e?repas=${m.id}:${e.svc}#admin=${e.team.id}` }, e.o ? tr('Modifier sa commande', 'Edit their order') : tr('Commander à sa place', 'Order for them'))));
   })));
   return out;
 }
 
 function mealOrder(m, vs) {
   const two = vs.length > 1, all = Rep.entries(S, m), missing = all.filter((e) => !e.o), redo = all.filter((e) => e.redo);
-  if (!all.some((e) => e.lines.length)) return empty('Aucune commande');
-  const warnSend = (e) => { if ((missing.length || redo.length) && !confirm('Il manque des réponses ou des choix à refaire. Envoyer quand même ?')) e.preventDefault(); };
+  if (!all.some((e) => e.lines.length)) return empty(tr('Aucune commande', 'No orders'));
+  const warnSend = (e) => { if ((missing.length || redo.length) && !confirm(tr('Il manque des réponses ou des choix à refaire. Envoyer quand même ?', 'Some replies are missing or choices need redoing. Send anyway?'))) e.preventDefault(); };
   const u = Rep.unpriced(S, m);
   return [
-    (missing.length > 0 || redo.length > 0) && h('div', { class: 'warn' }, [missing.length && `${plural(missing.length, 'équipe')} sans réponse`, redo.length && `${redo.length} choix à refaire`].filter(Boolean).join(' · ')),
+    (missing.length > 0 || redo.length > 0) && h('div', { class: 'warn' }, [missing.length && tr(`${X.count(missing.length, ['équipe', 'équipes'], [])} sans réponse`, `${X.count(missing.length, [], ['team', 'teams'])} with no reply`), redo.length && tr(`${redo.length} choix à refaire`, `${redo.length} to redo`)].filter(Boolean).join(' · ')),
     vs.map((v) => {
       const t = Rep.restoText(S, m, v.svc), r = R(v.restaurantId), time = (v.mode && v.pickup) || v.time, su = Rep.svcUnpriced(S, m, v.svc);
       return h('div', { class: 'card' },
-        h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, (two ? `Service ${v.svc} · ` : '') + r.name), h('span', {}, [modeName(v), time && X.hour(time)].filter(Boolean).join(' · '))),
+        h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, (two ? `${tr('Service', 'Sitting')} ${v.svc} · ` : '') + r.name), h('span', {}, [modeName(v), time && X.hour(time)].filter(Boolean).join(' · '))),
           t && h('span', { class: 'total' }, X.euro(Rep.svcTotal(S, m, v.svc) / 100))),
         t ? [su > 0 && h('p', { class: 'mute' }, Rep.noPrice(su)),
-          h('details', { class: 'txt' }, h('summary', {}, 'Voir le message'), h('pre', {}, t.replaceAll('*', ''))),
-          h('div', { class: 'acts2' }, h('button', { onclick: () => copy(t) }, svg(I.copy), 'Copier'), h('a', { class: 'btn wa', href: wa(t), target: '_blank', onclick: warnSend }, svg(ICONS.whatsapp), 'Envoyer'))]
-          : h('p', { class: 'mute' }, 'Aucune commande pour ce service.'));
+          h('details', { class: 'txt' }, h('summary', {}, tr('Voir le message', 'See the message')), h('pre', {}, t.replaceAll('*', ''))),
+          h('div', { class: 'acts2' }, h('button', { onclick: () => copy(t) }, svg(I.copy), tr('Copier', 'Copy')), h('a', { class: 'btn wa', href: wa(t), target: '_blank', onclick: warnSend }, svg(ICONS.whatsapp), tr('Envoyer', 'Send')))]
+          : h('p', { class: 'mute' }, tr('Aucune commande pour ce service.', 'No orders for this sitting.')));
     }),
-    h('div', { class: 'card' }, two && h('div', { class: 'lockrow' }, h('b', {}, 'Total du repas'), h('span', { class: 'total' }, X.euro(Rep.mealTotal(S, m) / 100))), two && u > 0 && h('p', { class: 'mute' }, Rep.noPrice(u)),
-      h('details', { class: 'txt' }, h('summary', {}, 'Détail par équipe'), h('pre', {}, Rep.detailText(S, m)),
-        h('button', { class: 'wide', onclick: () => copy(Rep.detailText(S, m)) }, svg(I.copy), 'Copier le détail'))),
+    h('div', { class: 'card' }, two && h('div', { class: 'lockrow' }, h('b', {}, tr('Total du repas', 'Meal total')), h('span', { class: 'total' }, X.euro(Rep.mealTotal(S, m) / 100))), two && u > 0 && h('p', { class: 'mute' }, Rep.noPrice(u)),
+      h('details', { class: 'txt' }, h('summary', {}, tr('Détail par équipe', 'Detail by team')), h('pre', {}, Rep.detailText(S, m)),
+        h('button', { class: 'wide', onclick: () => copy(Rep.detailText(S, m)) }, svg(I.copy), tr('Copier le détail', 'Copy the detail')))),
   ];
 }
 
@@ -265,8 +271,8 @@ function mealSettings(m) {
     list.forEach((s, i) => { if (!cards[i]) cards[i] = serviceCard(i + 1, s, m, i ? !m.services[i] : !m.services[0].restaurantId); });
     cards.length = list.length;
     const last = list.length - 1;
-    box.replaceChildren(...cards.map((c, i) => { c.querySelector('.rm')?.remove(); if (i && i === last) c.append(h('button', { type: 'button', class: 'link danger rm', onclick: () => { list.pop(); markDirty(); drawSvcs(); redraw(); } }, `Retirer le service ${i + 1}`)); return c; }),
-      list.length < X.MAX_SVC && h('button', { type: 'button', class: 'dashed', onclick: () => { list.push(serviceFields(list.at(-1).read(), m, redraw)); markDirty(); drawSvcs(); redraw(); } }, svg(I.plus), `Ajouter un service ${list.length + 1}`));
+    box.replaceChildren(...cards.map((c, i) => { c.querySelector('.rm')?.remove(); if (i && i === last) c.append(h('button', { type: 'button', class: 'link danger rm', onclick: () => { list.pop(); markDirty(); drawSvcs(); redraw(); } }, tr(`Retirer le service ${i + 1}`, `Remove sitting ${i + 1}`))); return c; }),
+      list.length < X.MAX_SVC && h('button', { type: 'button', class: 'dashed', onclick: () => { list.push(serviceFields(list.at(-1).read(), m, redraw)); markDirty(); drawSvcs(); redraw(); } }, svg(I.plus), tr(`Ajouter un service ${list.length + 1}`, `Add sitting ${list.length + 1}`)));
   };
   drawSvcs();
   const submit = async (e) => {
@@ -277,19 +283,19 @@ function mealSettings(m) {
     for (const t of S.services) for (const n of X.svcsOf(m, t.id)) {
       const o = S.orders[X.orderId(m.id, t.id, n)];
       if (!o?.lines.length || X.isStale(o, X.svcView(m, n))) continue;
-      if (!X.svcsOf(next, t.id).includes(n)) lost.push(`${t.name} (service ${n})`);
+      if (!X.svcsOf(next, t.id).includes(n)) lost.push(`${t.name} (${tr('service', 'sitting')} ${n})`);
       else if (o.restaurantId !== services[n - 1].restaurantId) moved.push(t.name);
     }
-    if (lost.length && !confirm(`Ces commandes ne seront plus comptées : ${lost.join(', ')}. Continuer ?`)) return;
-    if (moved.length && !confirm(`${moved.length} équipe(s) ont déjà commandé dans un autre restaurant et devront refaire leur choix. Continuer ?`)) return;
+    if (lost.length && !confirm(tr(`Ces commandes ne seront plus comptées : ${lost.join(', ')}. Continuer ?`, `These orders will no longer be counted: ${lost.join(', ')}. Continue?`))) return;
+    if (moved.length && !confirm(tr(`${moved.length} équipe(s) ont déjà commandé dans un autre restaurant et devront refaire leur choix. Continuer ?`, `${moved.length} team(s) already ordered at another restaurant and will have to choose again. Continue?`))) return;
     const idle = services.map((_, i) => i + 1).filter((n) => n > 1 && !tv.teams.some((t) => X.svcsOf(next, t).includes(n)));
-    if (idle.length && !confirm(`Aucune équipe au service ${idle.join(', ')}. Enregistrer quand même ?`)) return;
+    if (idle.length && !confirm(tr(`Aucune équipe au service ${idle.join(', ')}. Enregistrer quand même ?`, `No team in sitting ${idle.join(', ')}. Save anyway?`))) return;
     document.activeElement?.blur();
     const shown = services.some((s) => s.restaurantId);
-    await inMeal(m.id, (x) => Object.assign(x, tv, { services }), !shown ? 'Repas masqué' : tv.teams.length ? 'Repas publié' : 'Enregistré, mais aucune équipe cochée');
+    await inMeal(m.id, (x) => Object.assign(x, tv, { services }), !shown ? tr('Repas masqué', 'Meal hidden') : tv.teams.length ? tr('Repas publié', 'Meal published') : tr('Enregistré, mais aucune équipe cochée', 'Saved, but no team selected'));
   };
   return h('form', { onsubmit: submit }, box, teams.el,
-    h('button', { class: 'go savebar' }, 'Enregistrer le repas'));
+    h('button', { class: 'go savebar' }, tr('Enregistrer le repas', 'Save the meal')));
 }
 
 function viewMeals() {
@@ -297,10 +303,10 @@ function viewMeals() {
   if (!sub) sub = vs.length ? 'suivi' : 'reglages';
   const all = vs.length ? Rep.entries(S, m) : [], done = all.filter((e) => e.o).length;
   const body = sub === 'reglages' ? mealSettings(m)
-    : !vs.length ? empty('Aucun restaurant', null, h('button', { class: 'go', onclick: () => { sub = 'reglages'; render(); } }, 'Régler ce repas'))
+    : !vs.length ? empty(tr('Aucun restaurant', 'No restaurant'), null, h('button', { class: 'go', onclick: () => { sub = 'reglages'; render(); } }, tr('Régler ce repas', 'Set up this meal')))
       : sub === 'commande' ? mealOrder(m, vs) : mealTrack(m, vs);
   return [mealPicker(), mealHead(m, vs),
-    seg([['suivi', vs.length ? `Suivi ${done}/${all.length}` : 'Suivi'], ['commande', 'Commande'], ['reglages', 'Réglages']], sub, (v) => { if (!leave()) return; sub = v; render(); }), body];
+    seg([['suivi', vs.length ? `${tr('Suivi', 'Tracking')} ${done}/${all.length}` : tr('Suivi', 'Tracking')], ['commande', tr('Commande', 'Order')], ['reglages', tr('Réglages', 'Settings')]], sub, (v) => { if (!leave()) return; sub = v; render(); }), body];
 }
 
 // ---------- Onglet Restaurants ----------
@@ -318,33 +324,33 @@ function parseMenu(t) {
 }
 const addTo = (x, cat, items) => { const e = x.sections.find((y) => y.name.toLowerCase() === cat.toLowerCase()); e ? e.items.push(...items) : x.sections.push({ id: uid(), name: cat, days: null, items }); };
 function pasteMenu(r) {
-  dialog('Ajouter plusieurs plats', (close) => {
-    const ta = h('textarea', { rows: 9, placeholder: 'Plats :\nEntrecôte frites - 19\nSaumon grillé - 21\nDesserts :\nTiramisu - 8' }), info = h('p', { class: 'mute' }, 'Un plat par ligne, le prix à la fin. Une ligne finissant par « : » crée une rubrique.');
-    ta.oninput = () => { const s = parseMenu(ta.value); info.textContent = `${s.reduce((t, x) => t + x.items.length, 0)} plat(s) dans ${s.length} rubrique(s)`; };
+  dialog(tr('Ajouter plusieurs plats', 'Add several dishes'), (close) => {
+    const ta = h('textarea', { rows: 9, placeholder: tr('Plats :\nEntrecôte frites - 19\nSaumon grillé - 21\nDesserts :\nTiramisu - 8', 'Mains:\nSteak and chips - 19\nGrilled salmon - 21\nDesserts:\nTiramisu - 8') }), info = h('p', { class: 'mute' }, tr('Un plat par ligne, le prix à la fin. Une ligne finissant par « : » crée une rubrique.', 'One dish per line, price at the end. A line ending with “:” creates a section.'));
+    ta.oninput = () => { const s = parseMenu(ta.value); info.textContent = tr(`${s.reduce((t, x) => t + x.items.length, 0)} plat(s) dans ${s.length} rubrique(s)`, `${s.reduce((t, x) => t + x.items.length, 0)} dish(es) in ${s.length} section(s)`); };
     return [info, ta, h('button', { class: 'go wide', onclick: async () => {
-      const s = parseMenu(ta.value); if (!s.length) return toast('Colle au moins un plat');
-      if (await inRest(r.id, (x) => s.forEach((n) => addTo(x, n.name, n.items)), 'Plats ajoutés')) close();
-    } }, 'Ajouter')];
+      const s = parseMenu(ta.value); if (!s.length) return toast(tr('Colle au moins un plat', 'Paste at least one dish'));
+      if (await inRest(r.id, (x) => s.forEach((n) => addTo(x, n.name, n.items)), tr('Plats ajoutés', 'Dishes added'))) close();
+    } }, tr('Ajouter', 'Add'))];
   });
 }
 function addItem(r) {
-  dialog('Ajouter un article', (close) => {
-    const c = h('input', { list: 'cats', value: r.sections[0]?.name || 'Plats' }), n = h('input', {}), p = h('input', { inputmode: 'decimal', placeholder: 'Ex. 7,50' });
-    return [h('label', {}, 'Catégorie', c, h('datalist', { id: 'cats' }, r.sections.map((s) => h('option', { value: s.name })))), h('label', {}, "Nom de l'article", n), h('label', {}, 'Prix (€)', p),
+  dialog(tr('Ajouter un article', 'Add an item'), (close) => {
+    const c = h('input', { list: 'cats', value: r.sections[0]?.name || 'Plats' }), n = h('input', {}), p = h('input', { inputmode: 'decimal', placeholder: tr('Ex. 7,50', 'E.g. 7.50') });
+    return [h('label', {}, tr('Catégorie', 'Category'), c, h('datalist', { id: 'cats' }, r.sections.map((s) => h('option', { value: s.name })))), h('label', {}, tr("Nom de l'article", 'Item name'), n), h('label', {}, tr('Prix (€)', 'Price (€)'), p),
       h('button', { class: 'go wide', onclick: async () => {
-        if (!n.value.trim() || !c.value.trim()) return toast('Indique une catégorie et un nom');
-        if (await inRest(r.id, (x) => addTo(x, c.value.trim(), [{ id: uid(), name: n.value.trim(), desc: '', price: num(p.value), groups: [], out: false }]), 'Article ajouté')) close();
-      } }, 'Ajouter')];
+        if (!n.value.trim() || !c.value.trim()) return toast(tr('Indique une catégorie et un nom', 'Enter a category and a name'));
+        if (await inRest(r.id, (x) => addTo(x, c.value.trim(), [{ id: uid(), name: n.value.trim(), desc: '', price: num(p.value), groups: [], out: false }]), tr('Article ajouté', 'Item added'))) close();
+      } }, tr('Ajouter', 'Add'))];
   });
 }
 function editItem(r, item) {
-  dialog("Modifier l'article", (close) => {
+  dialog(tr("Modifier l'article", 'Edit item'), (close) => {
     const n = h('input', { value: item.name }), d = h('input', { value: item.desc }), p = h('input', { value: item.price ? String(item.price).replace('.', ',') : '', inputmode: 'decimal' });
     const each = (x, fn) => x.sections.forEach((s) => { const i = s.items.findIndex((y) => y.id === item.id); if (i >= 0) fn(s.items, i); });
-    return [h('label', {}, 'Nom', n), h('label', {}, 'Description', d), h('label', {}, 'Prix (€)', p),
-      h('button', { class: 'go wide', onclick: async () => { if (!n.value.trim()) return toast('Indique un nom'); if (await inRest(r.id, (x) => each(x, (a, i) => Object.assign(a[i], { name: n.value.trim(), desc: d.value.trim(), price: num(p.value) })))) close(); } }, 'Enregistrer'),
-      h('button', { class: 'wide', onclick: async () => { if (await inRest(r.id, (x) => each(x, (a, i) => (a[i].hidden = !item.hidden)), item.hidden ? 'Article affiché' : 'Article masqué')) close(); } }, item.hidden ? 'Afficher aux équipes' : 'Masquer aux équipes'),
-      h('button', { class: 'wide danger', onclick: async () => { if (confirm(`Supprimer « ${item.name} » ?`) && await inRest(r.id, (x) => { each(x, (a, i) => a.splice(i, 1)); x.sections = x.sections.filter((s) => s.items.length); }, 'Article supprimé')) close(); } }, 'Supprimer')];
+    return [h('label', {}, tr('Nom', 'Name'), n), h('label', {}, 'Description', d), h('label', {}, tr('Prix (€)', 'Price (€)'), p),
+      h('button', { class: 'go wide', onclick: async () => { if (!n.value.trim()) return toast(tr('Indique un nom', 'Enter a name')); if (await inRest(r.id, (x) => each(x, (a, i) => Object.assign(a[i], { name: n.value.trim(), desc: d.value.trim(), price: num(p.value) })))) close(); } }, tr('Enregistrer', 'Save')),
+      h('button', { class: 'wide', onclick: async () => { if (await inRest(r.id, (x) => each(x, (a, i) => (a[i].hidden = !item.hidden)), item.hidden ? tr('Article affiché', 'Item shown') : tr('Article masqué', 'Item hidden'))) close(); } }, item.hidden ? tr('Afficher aux équipes', 'Show to teams') : tr('Masquer aux équipes', 'Hide from teams')),
+      h('button', { class: 'wide danger', onclick: async () => { if (confirm(tr(`Supprimer « ${item.name} » ?`, `Delete “${item.name}”?`)) && await inRest(r.id, (x) => { each(x, (a, i) => a.splice(i, 1)); x.sections = x.sections.filter((s) => s.items.length); }, tr('Article supprimé', 'Item deleted'))) close(); } }, tr('Supprimer', 'Delete'))];
   });
 }
 async function importCsv(r, file) {
@@ -353,96 +359,97 @@ async function importCsv(r, file) {
   let text; // Excel enregistre parfois en ANSI plutôt qu'en UTF-8
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
   const res = Rep.importCatalog(structuredClone(r), text, uid);
-  if (!res.count) return toast('Aucun article lisible : il faut « catégorie;article;prix »');
-  if (!confirm(`${res.count} articles à importer dans ${r.name}.\n${res.hidden} articles actuels absents du fichier seront masqués.${res.bad.length ? `\n${res.bad.length} lignes illisibles ignorées :\n${res.bad.slice(0, 5).join('\n')}` : ''}\n\nContinuer ?`)) return;
-  await inRest(r.id, (x) => Rep.importCatalog(x, text, uid), `${res.count} articles importés`);
+  if (!res.count) return toast(tr('Aucun article lisible : il faut « catégorie;article;prix »', 'No readable items: expected “category;item;price”'));
+  const bad = res.bad.length ? `\n${tr(`${res.bad.length} lignes illisibles ignorées :`, `${res.bad.length} unreadable lines skipped:`)}\n${res.bad.slice(0, 5).join('\n')}` : '';
+  if (!confirm(tr(`${res.count} articles à importer dans ${r.name}.\n${res.hidden} articles actuels absents du fichier seront masqués.${bad}\n\nContinuer ?`, `${res.count} items to import into ${r.name}.\n${res.hidden} current items missing from the file will be hidden.${bad}\n\nContinue?`))) return;
+  await inRest(r.id, (x) => Rep.importCatalog(x, text, uid), tr(`${res.count} articles importés`, `${res.count} items imported`));
 }
 async function upload(r, file) {
   if (!file) return;
-  toast('Envoi en cours…');
+  toast(tr('Envoi en cours…', 'Uploading…'));
   try {
     let blob = file;
     if (file.type !== 'application/pdf') {
-      const img = await createImageBitmap(file).catch(() => { throw new Error('Photo illisible : essaie une capture d’écran'); });
+      const img = await createImageBitmap(file).catch(() => { throw new Error(tr('Photo illisible : essaie une capture d’écran', 'Unreadable photo: try a screenshot')); });
       const k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = h('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) });
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8));
     }
     const p = await api('admin/photo', { method: 'POST', raw: blob, headers: { 'content-type': blob.type } });
-    await inRest(r.id, (x) => x.photos.push(p), 'Carte ajoutée');
+    await inRest(r.id, (x) => x.photos.push(p), tr('Carte ajoutée', 'Menu added'));
   } catch (e) { toast(e.message); }
 }
 const itemsOf = (r) => r.sections.flatMap((s) => s.items);
 function newRest() {
-  dialog('Nouveau restaurant', (close) => {
-    const n = h('input', {}), a = h('input', { placeholder: 'Ex. 99 avenue des Ternes, 75017 Paris' });
-    return [h('label', {}, 'Nom du restaurant', n), h('label', {}, 'Adresse du restaurant', a), h('button', { class: 'go wide', onclick: async () => {
-      if (!n.value.trim()) return toast('Indique un nom');
+  dialog(tr('Nouveau restaurant', 'New restaurant'), (close) => {
+    const n = h('input', {}), a = h('input', { placeholder: tr('Ex. 99 avenue des Ternes, 75017 Paris', 'E.g. 99 avenue des Ternes, 75017 Paris') });
+    return [h('label', {}, tr('Nom du restaurant', 'Restaurant name'), n), h('label', {}, tr('Adresse du restaurant', 'Restaurant address'), a), h('button', { class: 'go wide', onclick: async () => {
+      if (!n.value.trim()) return toast(tr('Indique un nom', 'Enter a name'));
       const id = uid();
-      if (await change((c) => c.restaurants.push({ id, name: n.value.trim(), address: a.value.trim(), phone: '', photos: [], groups: [], sections: [] }), 'Restaurant créé')) { restId = id; restSub = 'infos'; close(); render(); }
-    } }, 'Créer')];
+      if (await change((c) => c.restaurants.push({ id, name: n.value.trim(), address: a.value.trim(), phone: '', photos: [], groups: [], sections: [] }), tr('Restaurant créé', 'Restaurant created'))) { restId = id; restSub = 'infos'; close(); render(); }
+    } }, tr('Créer', 'Create'))];
   });
 }
 function restList() {
-  return [h('div', { class: 'lockrow title' }, h('h1', {}, 'Restaurants'), h('button', { class: 'go small', onclick: newRest }, svg(I.plus), 'Nouveau')),
+  return [h('div', { class: 'lockrow title' }, h('h1', {}, 'Restaurants'), h('button', { class: 'go small', onclick: newRest }, svg(I.plus), tr('Nouveau', 'New'))),
     S.restaurants.length ? h('div', { class: 'card list' }, S.restaurants.map((x) => {
       const items = itemsOf(x).filter((i) => !i.hidden), out = items.filter((i) => i.out).length;
       const used = S.meals.filter((m) => m.services.some((s) => s.restaurantId === x.id)).length;
       return h('button', { class: 'rrow', onclick: () => { restId = x.id; restSub = 'carte'; q = ''; render(); scrollTo(0, 0); } },
-        h('span', { class: 'sum' }, h('b', {}, x.name), h('span', {}, x.address || '⚠️ Adresse à compléter'),
-          h('span', { class: 'chipsline' }, h('i', {}, plural(items.length, 'plat')), out > 0 && h('i', { class: 'red' }, `${out} indispo.`), used > 0 && h('i', {}, used + ' repas'))),
+        h('span', { class: 'sum' }, h('b', {}, x.name), h('span', {}, x.address || tr('⚠️ Adresse à compléter', '⚠️ Address missing')),
+          h('span', { class: 'chipsline' }, h('i', {}, X.count(items.length, ['plat', 'plats'], ['dish', 'dishes'])), out > 0 && h('i', { class: 'red' }, tr(`${out} indispo.`, `${out} unavail.`)), used > 0 && h('i', {}, X.count(used, ['repas', 'repas'], ['meal', 'meals'])))),
         h('span', { class: 'chev', 'aria-hidden': 'true' }));
-    })) : empty('Aucun restaurant')];
+    })) : empty(tr('Aucun restaurant', 'No restaurant'))];
 }
 function restMenu(r) {
-  const search = h('input', { type: 'search', value: q, placeholder: 'Chercher un plat', 'aria-label': 'Chercher un plat',
+  const search = h('input', { type: 'search', value: q, placeholder: tr('Chercher un plat', 'Search a dish'), 'aria-label': tr('Chercher un plat', 'Search a dish'),
     oninput: (e) => { e.stopPropagation(); q = e.target.value; const pos = e.target.selectionStart; render(); const s = root.querySelector('.search input'); s?.focus(); s?.setSelectionRange(pos, pos); } });
   const k = q.trim().toLowerCase(), match = (i) => !k || i.name.toLowerCase().includes(k);
-  const rupture = (i) => sw(!i.out, (on) => inRest(r.id, (x) => (X.findItem(x, i.id).out = !on), null), (i.out ? 'Rendre disponible ' : 'Rendre indisponible ') + i.name);
+  const rupture = (i) => sw(!i.out, (on) => inRest(r.id, (x) => (X.findItem(x, i.id).out = !on), null), (i.out ? tr('Rendre disponible ', 'Make available ') : tr('Rendre indisponible ', 'Make unavailable ')) + i.name);
   const secs = r.sections.map((s) => ({ s, items: s.items.filter(match) })).filter((x) => x.items.length);
   const groups = r.groups.map((g) => ({ g, choices: g.choices.filter((c) => !c.none && (!k || c.name.toLowerCase().includes(k))) })).filter((x) => x.choices.length);
   const fold = (id, title, meta, kids) => h('details', { class: 'card fold', open: !!k || openSecs.has(id), ontoggle: (e) => (e.target.open ? openSecs.add(id) : openSecs.delete(id)) },
     h('summary', {}, h('div', { class: 'sum' }, h('b', {}, title), h('span', {}, meta))), kids);
   return [
     h('div', { class: 'search' }, svg(I.search), search),
-    h('div', { class: 'acts2' }, h('button', { class: 'go', onclick: () => addItem(r) }, svg(I.plus), 'Article'), h('button', { onclick: () => pasteMenu(r) }, 'Coller une liste')),
-    !secs.length && !groups.length && empty(k ? 'Aucun plat trouvé' : 'Carte vide'),
+    h('div', { class: 'acts2' }, h('button', { class: 'go', onclick: () => addItem(r) }, svg(I.plus), tr('Article', 'Item')), h('button', { onclick: () => pasteMenu(r) }, tr('Coller une liste', 'Paste a list'))),
+    !secs.length && !groups.length && empty(k ? tr('Aucun plat trouvé', 'No dish found') : tr('Carte vide', 'Empty menu')),
     secs.map(({ s, items }) => {
       const out = s.items.filter((i) => i.out && !i.hidden).length;
-      return fold(s.id, s.name + (s.slot ? ` (${s.slot})` : s.days ? ' (jour précis)' : ''), [plural(s.items.length, 'article'), s.extra && 'boissons', out && `${out} indispo.`].filter(Boolean).join(' · '),
-        [!k && h('div', { class: 'kind' }, [[false, '🍽️ Plats'], [true, '🥤 Boissons']].map(([v, t]) => h('button', { class: 'slotbtn', 'aria-pressed': String(!!s.extra === v),
+      return fold(s.id, s.name + (s.slot ? ` (${X.slotName(s.slot)})` : s.days ? tr(' (jour précis)', ' (set day)') : ''), [X.count(s.items.length, ['article', 'articles'], ['item', 'items']), s.extra && tr('boissons', 'drinks'), out && tr(`${out} indispo.`, `${out} unavail.`)].filter(Boolean).join(' · '),
+        [!k && h('div', { class: 'kind' }, [[false, tr('🍽️ Plats', '🍽️ Dishes')], [true, tr('🥤 Boissons', '🥤 Drinks')]].map(([v, t]) => h('button', { class: 'slotbtn', 'aria-pressed': String(!!s.extra === v),
           onclick: () => !!s.extra !== v && inRest(r.id, (x) => { const y = x.sections.find((z) => z.id === s.id); y.extra = v; }, null) }, t))),
         items.map((i) => h('div', { class: 'item' + (i.hidden ? ' off' : '') },
-          h('button', { class: 'nm', 'aria-label': 'Modifier ' + i.name, onclick: () => editItem(r, i) }, h('span', {}, i.name), h('span', { class: 'mute' }, [i.price ? X.euro(i.price) : 'Sans prix', i.hidden && 'masqué', i.out && 'indisponible'].filter(Boolean).join(' · '))),
+          h('button', { class: 'nm', 'aria-label': tr('Modifier ', 'Edit ') + i.name, onclick: () => editItem(r, i) }, h('span', {}, i.name), h('span', { class: 'mute' }, [i.price ? X.euro(i.price) : tr('Sans prix', 'No price'), i.hidden && tr('masqué', 'hidden'), i.out && tr('indisponible', 'unavailable')].filter(Boolean).join(' · '))),
           rupture(i)))]);
     }),
-    groups.map(({ g, choices }) => fold('g' + g.id, 'Options : ' + g.name, plural(choices.length, 'choix'),
-      choices.map((c) => h('div', { class: 'item' }, h('span', { class: 'nm' }, h('span', {}, c.name), c.out && h('span', { class: 'mute' }, 'indisponible')),
+    groups.map(({ g, choices }) => fold('g' + g.id, tr('Options : ', 'Options: ') + g.name, X.count(choices.length, ['choix', 'choix'], ['choice', 'choices']),
+      choices.map((c) => h('div', { class: 'item' }, h('span', { class: 'nm' }, h('span', {}, c.name), c.out && h('span', { class: 'mute' }, tr('indisponible', 'unavailable'))),
         sw(!c.out, (on) => inRest(r.id, (x) => (x.groups.find((y) => y.id === g.id).choices.find((y) => y.name === c.name).out = !on), null), c.name))))),
   ];
 }
 function restInfo(r) {
-  const n = h('input', { value: r.name }), a = h('input', { value: r.address, placeholder: 'Ex. 99 avenue des Ternes, 75017 Paris' }), file = h('input', { type: 'file', accept: 'image/*,application/pdf', oninput: (e) => e.stopPropagation(), onchange: (e) => upload(r, e.target.files[0]) });
+  const n = h('input', { value: r.name }), a = h('input', { value: r.address, placeholder: tr('Ex. 99 avenue des Ternes, 75017 Paris', 'E.g. 99 avenue des Ternes, 75017 Paris') }), file = h('input', { type: 'file', accept: 'image/*,application/pdf', oninput: (e) => e.stopPropagation(), onchange: (e) => upload(r, e.target.files[0]) });
   const csv = h('input', { type: 'file', accept: '.csv,text/csv', oninput: (e) => e.stopPropagation(), onchange: (e) => importCsv(r, e.target.files[0]) });
   return [
-    h('form', { class: 'card', onsubmit: (e) => { e.preventDefault(); document.activeElement?.blur(); n.value.trim() ? inRest(r.id, (x) => Object.assign(x, { name: n.value.trim(), address: a.value.trim() })) : toast('Indique un nom'); } },
-      h('label', {}, 'Nom du restaurant', n), h('label', {}, 'Adresse', a),
-      r.address && h('a', { class: 'btn wide', href: X.mapsUrl(r.name, r.address), target: '_blank', rel: 'noopener' }, svg(I.pin), 'Vérifier sur Google Maps'),
-      h('button', { class: 'go savebar' }, 'Enregistrer')),
-    h('div', { class: 'card' }, h('h3', {}, 'Photo ou PDF de la carte'),
-      h('div', { class: 'thumbs' }, r.photos.map((p) => h('div', { class: 'thumb' }, h('a', { href: '/api/photo/' + p.id, target: '_blank' }, p.type === 'application/pdf' ? h('span', { class: 'pdf' }, 'PDF') : h('img', { src: '/api/photo/' + p.id, alt: 'Carte' })),
-        h('button', { class: 'link danger', onclick: () => inRest(r.id, (x) => (x.photos = x.photos.filter((y) => y.id !== p.id)), 'Retirée') }, 'Retirer')))),
-      h('label', { class: 'btn wide file' }, svg(I.plus), 'Ajouter une photo ou un PDF', file)),
-    h('div', { class: 'card' }, h('h3', {}, 'Importer un catalogue (CSV)'), h('p', { class: 'mute' }, 'catégorie;article;prix'),
-      h('label', { class: 'btn wide file' }, 'Choisir un fichier CSV', csv)),
-    h('button', { class: 'wide danger', onclick: () => S.meals.some((m) => m.services.some((s) => s.restaurantId === r.id)) ? toast('Ce restaurant est prévu pour un repas : change-le d’abord') : confirm(`Supprimer « ${r.name} » ?`) && change((c) => (c.restaurants = c.restaurants.filter((x) => x.id !== r.id)), 'Supprimé') }, 'Supprimer le restaurant')];
+    h('form', { class: 'card', onsubmit: (e) => { e.preventDefault(); document.activeElement?.blur(); n.value.trim() ? inRest(r.id, (x) => Object.assign(x, { name: n.value.trim(), address: a.value.trim() })) : toast(tr('Indique un nom', 'Enter a name')); } },
+      h('label', {}, tr('Nom du restaurant', 'Restaurant name'), n), h('label', {}, tr('Adresse', 'Address'), a),
+      r.address && h('a', { class: 'btn wide', href: X.mapsUrl(r.name, r.address), target: '_blank', rel: 'noopener' }, svg(I.pin), tr('Vérifier sur Google Maps', 'Check on Google Maps')),
+      h('button', { class: 'go savebar' }, tr('Enregistrer', 'Save'))),
+    h('div', { class: 'card' }, h('h3', {}, tr('Photo ou PDF de la carte', 'Menu photo or PDF')),
+      h('div', { class: 'thumbs' }, r.photos.map((p) => h('div', { class: 'thumb' }, h('a', { href: '/api/photo/' + p.id, target: '_blank' }, p.type === 'application/pdf' ? h('span', { class: 'pdf' }, 'PDF') : h('img', { src: '/api/photo/' + p.id, alt: tr('Carte', 'Menu') })),
+        h('button', { class: 'link danger', onclick: () => inRest(r.id, (x) => (x.photos = x.photos.filter((y) => y.id !== p.id)), tr('Retirée', 'Removed')) }, tr('Retirer', 'Remove'))))),
+      h('label', { class: 'btn wide file' }, svg(I.plus), tr('Ajouter une photo ou un PDF', 'Add a photo or PDF'), file)),
+    h('div', { class: 'card' }, h('h3', {}, tr('Importer un catalogue (CSV)', 'Import a catalogue (CSV)')), h('p', { class: 'mute' }, tr('catégorie;article;prix', 'category;item;price')),
+      h('label', { class: 'btn wide file' }, tr('Choisir un fichier CSV', 'Choose a CSV file'), csv)),
+    h('button', { class: 'wide danger', onclick: () => S.meals.some((m) => m.services.some((s) => s.restaurantId === r.id)) ? toast(tr('Ce restaurant est prévu pour un repas : change-le d’abord', 'This restaurant is planned for a meal: change that first')) : confirm(`Supprimer « ${r.name} » ?`) && change((c) => (c.restaurants = c.restaurants.filter((x) => x.id !== r.id)), tr('Supprimé', 'Deleted')) }, tr('Supprimer le restaurant', 'Delete the restaurant'))];
 }
 function viewRest() {
   const r = R(restId);
   if (!r) return restList();
   return [h('div', { class: 'crumb' }, h('button', { class: 'link', onclick: () => { if (!leave()) return; restId = null; render(); scrollTo(0, 0); } }, svg(I.back), 'Restaurants')),
-    h('h1', {}, r.name), r.address ? h('p', { class: 'mute' }, r.address) : h('p', { class: 'warntext' }, '⚠️ Adresse à compléter dans Infos'),
-    seg([['carte', `Carte · ${itemsOf(r).filter((i) => !i.hidden).length}`], ['infos', 'Infos']], restSub, (v) => { if (!leave()) return; restSub = v; render(); }),
+    h('h1', {}, r.name), r.address ? h('p', { class: 'mute' }, r.address) : h('p', { class: 'warntext' }, tr('⚠️ Adresse à compléter dans Infos', '⚠️ Address missing: add it in Info')),
+    seg([['carte', `${tr('Carte', 'Menu')} · ${itemsOf(r).filter((i) => !i.hidden).length}`], ['infos', tr('Infos', 'Info')]], restSub, (v) => { if (!leave()) return; restSub = v; render(); }),
     restSub === 'infos' ? restInfo(r) : restMenu(r)];
 }
 
@@ -472,9 +479,9 @@ function showQr(t) {
   const d = h('dialog', { class: 'qr', onclick: () => d.close(), onclose: () => { open = false; document.removeEventListener('visibilitychange', wake); try { lock?.release()?.catch(() => {}); } catch {} d.remove(); } },
     h('header', {}, logo()),
     h('div', { class: 'qcard' }, h('div', { class: 'code' }, qrSvg(linkOf(t))),
-      h('div', { class: 'qname' }, h('span', {}, 'Équipe'), h('b', {}, t.name), S.event.name && h('small', {}, S.event.name))),
-    h('p', { class: 'scan' }, '📷 Scanne pour commander les repas'),
-    h('button', { class: 'qclose', 'aria-label': 'Fermer', title: 'Fermer' }, svg(I.close)));
+      h('div', { class: 'qname' }, h('span', {}, tr('Équipe', 'Team')), h('b', {}, t.name), S.event.name && h('small', {}, S.event.name))),
+    h('p', { class: 'scan' }, tr('📷 Scanne pour commander les repas', '📷 Scan to order meals')),
+    h('button', { class: 'qclose', 'aria-label': tr('Fermer', 'Close'), title: tr('Fermer', 'Close') }, svg(I.close)));
   document.body.append(d); d.showModal();
   document.addEventListener('visibilitychange', wake); wake();
 }
@@ -482,25 +489,25 @@ function showQr(t) {
 function chefFields(c = {}) {
   const [code, num] = X.phoneSplit(c.phone);
   const f = { first: h('input', { value: c.first || '', maxlength: 40, autocomplete: 'off' }), last: h('input', { value: c.last || '', maxlength: 40, autocomplete: 'off' }),
-    cc: h('select', { 'aria-label': 'Indicatif' }, X.COUNTRIES.map(([k, fl]) => h('option', { value: k, selected: k === code }, `${fl} +${k}`))), tel: h('input', { type: 'tel', value: num, 'aria-label': 'Numéro' }) };
-  return { el: [h('div', { class: 'two' }, h('label', {}, 'Prénom', f.first), h('label', {}, 'Nom', f.last)), h('label', {}, 'Téléphone', h('div', { class: 'tel' }, f.cc, f.tel))],
+    cc: h('select', { 'aria-label': tr('Indicatif', 'Country code') }, X.COUNTRIES.map(([k, fl]) => h('option', { value: k, selected: k === code }, `${fl} +${k}`))), tel: h('input', { type: 'tel', value: num, 'aria-label': tr('Numéro', 'Number') }) };
+  return { el: [h('div', { class: 'two' }, h('label', {}, tr('Prénom', 'First name'), f.first), h('label', {}, tr('Nom', 'Last name'), f.last)), h('label', {}, tr('Téléphone', 'Phone'), h('div', { class: 'tel' }, f.cc, f.tel))],
     read: () => ({ first: f.first.value.trim(), last: f.last.value.trim(), phone: X.phoneJoin(f.cc.value, f.tel.value) }) };
 }
 function teamMenu(s) {
   dialog(s.name, (close) => {
     const c = chefFields(s.chef || {});
     return [h('div', { class: 'url' }, linkOf(s)),
-    h('h3', { style: 'margin-top:16px' }, "Chef d'équipe"), c.el,
+    h('h3', { style: 'margin-top:16px' }, tr("Chef d'équipe", 'Team lead')), c.el,
     h('button', { class: 'go wide', onclick: () => {
       const v = { ...c.read(), lang: s.chef?.lang || 'fr' }; // la langue reste celle choisie par le chef
-      if (!v.first || !v.last || !v.phone) return toast('Prénom, nom et téléphone requis');
-      close(); change((x) => (x.services.find((y) => y.id === s.id).chef = v), 'Chef enregistré');
-    } }, 'Enregistrer le chef'),
-    s.chef && h('button', { class: 'wide', onclick: () => { if (confirm('Effacer le chef ? Il sera redemandé à la prochaine ouverture du lien.')) { close(); change((x) => (x.services.find((y) => y.id === s.id).chef = null), 'Chef effacé'); } } }, 'Effacer le chef'),
+      if (!v.first || !v.last || !v.phone) return toast(tr('Prénom, nom et téléphone requis', 'First name, last name and phone required'));
+      close(); change((x) => (x.services.find((y) => y.id === s.id).chef = v), tr('Chef enregistré', 'Team lead saved'));
+    } }, tr('Enregistrer le chef', 'Save the team lead')),
+    s.chef && h('button', { class: 'wide', onclick: () => { if (confirm(tr('Effacer le chef ? Il sera redemandé à la prochaine ouverture du lien.', 'Clear the team lead? They will be asked again next time the link is opened.'))) { close(); change((x) => (x.services.find((y) => y.id === s.id).chef = null), tr('Chef effacé', 'Team lead cleared')); } } }, tr('Effacer le chef', 'Clear the team lead')),
     h('hr'),
-    h('button', { class: 'wide', onclick: () => { const v = prompt("Nom de l'équipe", s.name)?.trim(); if (v) { close(); change((c) => (c.services.find((x) => x.id === s.id).name = v), 'Équipe renommée'); } } }, 'Renommer'),
-    h('button', { class: 'wide', onclick: () => { if (confirm(`Créer un nouveau lien pour ${s.name} ? L'ancien lien et son QR code ne marcheront plus.`)) { close(); run(() => api(`admin/team/${s.id}/token`, { method: 'POST' }), 'Nouveau lien créé'); } } }, 'Créer un nouveau lien'),
-    h('button', { class: 'wide danger', onclick: () => { if (confirm(`Supprimer « ${s.name} » ? Son lien ne marchera plus et ses commandes ne seront plus comptées.`)) { close(); change((c) => (c.services = c.services.filter((x) => x.id !== s.id)), 'Équipe supprimée'); } } }, "Supprimer l'équipe")];
+    h('button', { class: 'wide', onclick: () => { const v = prompt(tr("Nom de l'équipe", 'Team name'), s.name)?.trim(); if (v) { close(); change((c) => (c.services.find((x) => x.id === s.id).name = v), tr('Équipe renommée', 'Team renamed')); } } }, tr('Renommer', 'Rename')),
+    h('button', { class: 'wide', onclick: () => { if (confirm(tr(`Créer un nouveau lien pour ${s.name} ? L'ancien lien et son QR code ne marcheront plus.`, `Create a new link for ${s.name}? The old link and its QR code will stop working.`))) { close(); run(() => api(`admin/team/${s.id}/token`, { method: 'POST' }), tr('Nouveau lien créé', 'New link created')); } } }, tr('Créer un nouveau lien', 'Create a new link')),
+    h('button', { class: 'wide danger', onclick: () => { if (confirm(tr(`Supprimer « ${s.name} » ? Son lien ne marchera plus et ses commandes ne seront plus comptées.`, `Delete “${s.name}”? Its link will stop working and its orders will no longer be counted.`))) { close(); change((c) => (c.services = c.services.filter((x) => x.id !== s.id)), tr('Équipe supprimée', 'Team deleted')); } } }, tr("Supprimer l'équipe", 'Delete the team'))];
   });
 }
 // Glisser-déposer d'une équipe par sa poignée : l'ordre sert partout (suivi, messages, exports).
@@ -528,21 +535,21 @@ function dragTeam(e) {
   grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
 }
 function viewTeams() {
-  const n = h('input', { placeholder: 'Nom de la nouvelle équipe', 'aria-label': "Nom de l'équipe", oninput: (e) => e.stopPropagation() });
-  return [h('div', { class: 'lockrow title' }, h('h1', {}, 'Équipes'), h('span', { class: 'mute' }, plural(S.services.length, 'équipe'))),
+  const n = h('input', { placeholder: tr('Nom de la nouvelle équipe', 'New team name'), 'aria-label': tr("Nom de l'équipe", 'Team name'), oninput: (e) => e.stopPropagation() });
+  return [h('div', { class: 'lockrow title' }, h('h1', {}, tr('Équipes', 'Teams')), h('span', { class: 'mute' }, X.count(S.services.length, ['équipe', 'équipes'], ['team', 'teams']))),
     h('form', { class: 'addrow', onsubmit: async (e) => {
       e.preventDefault();
       const v = n.value.trim(); if (!v) return;
       n.blur();
-      await change((c) => c.services.push({ id: uid(), name: v }), 'Équipe créée');
-    } }, n, h('button', { class: 'go', 'aria-label': 'Ajouter' }, svg(I.plus))),
+      await change((c) => c.services.push({ id: uid(), name: v }), tr('Équipe créée', 'Team created'));
+    } }, n, h('button', { class: 'go', 'aria-label': tr('Ajouter', 'Add') }, svg(I.plus))),
     S.services.length ? h('div', { class: 'card list' }, S.services.map((s) => h('div', { class: 'team2', 'data-id': s.id },
-      S.services.length > 1 && h('span', { class: 'grip', title: 'Glisser pour changer l’ordre', 'aria-hidden': 'true', onpointerdown: dragTeam }, svg(I.grip)),
-      h('div', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.first} ${s.chef.last}${s.chef.lang === 'en' ? ' · 🇬🇧 anglais' : ''}` : 'Chef inconnu')),
-      s.chef && X.phoneIntl(s.chef.phone) && h('a', { class: 'btn ib', href: 'https://wa.me/' + X.phoneIntl(s.chef.phone), target: '_blank', 'aria-label': 'WhatsApp à ' + s.chef.first, title: 'WhatsApp' }, svg(ICONS.whatsapp)),
-      ibtn(I.copy, 'Copier le lien de ' + s.name, () => copy(linkOf(s))),
-      ibtn(I.qr, 'QR code de ' + s.name, () => showQr(s)),
-      ibtn(I.more, 'Autres actions pour ' + s.name, () => teamMenu(s))))) : empty('Aucune équipe')];
+      S.services.length > 1 && h('span', { class: 'grip', title: tr('Glisser pour changer l’ordre', 'Drag to reorder'), 'aria-hidden': 'true', onpointerdown: dragTeam }, svg(I.grip)),
+      h('div', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.first} ${s.chef.last}${s.chef.lang === 'en' ? tr(' · 🇬🇧 anglais', ' · 🇬🇧 English') : ''}` : tr('Chef inconnu', 'Team lead unknown'))),
+      s.chef && X.phoneIntl(s.chef.phone) && h('a', { class: 'btn ib', href: 'https://wa.me/' + X.phoneIntl(s.chef.phone), target: '_blank', 'aria-label': tr('WhatsApp à ', 'WhatsApp ') + s.chef.first, title: 'WhatsApp' }, svg(ICONS.whatsapp)),
+      ibtn(I.copy, tr('Copier le lien de ', 'Copy the link of ') + s.name, () => copy(linkOf(s))),
+      ibtn(I.qr, tr('QR code de ', 'QR code of ') + s.name, () => showQr(s)),
+      ibtn(I.more, tr('Autres actions pour ', 'More actions for ') + s.name, () => teamMenu(s))))) : empty(tr('Aucune équipe', 'No teams'))];
 }
 
 // ---------- Onglet Exports ----------
@@ -559,14 +566,14 @@ function viewExports() {
   const t = Rep.debrief(S, day);
   return [h('h1', {}, 'Exports'),
     h('div', { class: 'picker' }, h('div', { class: 'chips' }, days.map((d) => h('button', { class: 'chip', 'aria-pressed': String(d === day), onclick: () => { day = d; render(); } }, X.dayName(d).replace(/ \d.*/, '') + ' ' + +d.slice(8))))),
-    h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, 'Debrief du jour'), h('span', {}, X.dayName(day))), h('button', { class: 'go small', onclick: () => copy(t) }, svg(I.copy), 'Copier')),
+    h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, tr('Debrief du jour', 'Daily debrief')), h('span', {}, X.dayName(day))), h('button', { class: 'go small', onclick: () => copy(t) }, svg(I.copy), tr('Copier', 'Copy'))),
       h('pre', { id: 'debrief', class: 'txtbox' }, t)),
-    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, 'Bilan de l’événement'), h('span', {}, 'Chiffres clés, équipes, jours, restaurants : à imprimer ou enregistrer en PDF')),
-      h('button', { class: 'go wide', onclick: openBilan }, svg(I.export), 'Voir le bilan')),
-    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, 'Export final'), h('span', {}, 'Personnes et coût par équipe et par repas, totaux et moyenne par personne')),
-      h('button', { class: 'go wide', onclick: () => download(`repas-recap-${slug()}.csv`, Bil.recapCsv(S)) }, svg(I.export), 'Récap par équipe (CSV)'),
-      h('button', { class: 'wide', onclick: () => download(`repas-detail-plats-${slug()}.csv`, Rep.fullCsv(S)) }, svg(I.export), 'Détail des plats (CSV)'),
-      h('p', { class: 'mute hint' }, 'Le détail des plats sert à vérifier les factures des restaurants.'))];
+    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, tr('Bilan de l’événement', 'Event report')), h('span', {}, tr('Chiffres clés, équipes, jours, restaurants : à imprimer ou enregistrer en PDF', 'Key figures, teams, days, restaurants: print it or save as PDF'))),
+      h('button', { class: 'go wide', onclick: openBilan }, svg(I.export), tr('Voir le bilan', 'See the report'))),
+    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, tr('Export final', 'Final export')), h('span', {}, tr('Personnes et coût par équipe et par repas, totaux et moyenne par personne', 'People and cost by team and by meal, totals and average per person'))),
+      h('button', { class: 'go wide', onclick: () => download(`repas-recap-${slug()}.csv`, Bil.recapCsv(S)) }, svg(I.export), tr('Récap par équipe (CSV)', 'Summary by team (CSV)')),
+      h('button', { class: 'wide', onclick: () => download(`repas-detail-plats-${slug()}.csv`, Rep.fullCsv(S)) }, svg(I.export), tr('Détail des plats (CSV)', 'Dish detail (CSV)')),
+      h('p', { class: 'mute hint' }, tr('Le détail des plats sert à vérifier les factures des restaurants.', 'The dish detail is for checking the restaurants’ invoices.')))];
 }
 
 // ---------- Onglet Réglages ----------
@@ -574,62 +581,65 @@ function viewExports() {
 function daysCard() {
   const days = [...new Set(S.meals.map((m) => m.date))].sort();
   const full = (d) => `${X.dayName(d)} ${d.slice(0, 4)}`;
-  const ready = () => !dirty || (toast("Enregistre d'abord les réglages"), false);
+  const ready = () => !dirty || (toast(tr("Enregistre d'abord les réglages", 'Save the settings first')), false);
   const blank = (d, slot) => ({ id: `${d}-${slot}`, date: d, slot, locked: false, teams: S.services.map((s) => s.id), assign: {}, services: [{ restaurantId: '', mode: '', pickup: '', time: '', deadline: '', info: '' }] });
   const has = (d, slot) => S.meals.some((m) => m.id === `${d}-${slot}`);
   const toggle = (d, slot) => {
     if (!ready()) return;
     const id = `${d}-${slot}`;
     if (!has(d, slot)) return change((c) => { c.meals.push(blank(d, slot)); c.meals.sort((x, y) => (x.id < y.id ? -1 : 1)); }, null);
-    if (S.meals.length < 2) return toast('Garde au moins un repas');
+    if (S.meals.length < 2) return toast(tr('Garde au moins un repas', 'Keep at least one meal'));
     const n = Object.entries(S.orders).filter(([k, o]) => X.parseOrderId(k).mealId === id && o.lines.length).length;
     const m = S.meals.find((x) => x.id === id), set = m.services.some((s) => s.restaurantId);
-    if ((n || set) && !confirm(`Retirer ${full(d).toLowerCase()} ${slot} ?${n ? `\n\n⚠️ ${plural(n, 'commande')} déjà passée${n > 1 ? 's' : ''} : elle${n > 1 ? 's' : ''} ne compter${n > 1 ? 'ont' : 'a'} plus dans les exports.` : ''}`)) return;
+    const warn = n ? '\n\n⚠️ ' + tr(`${X.count(n, ['commande', 'commandes'], [])} déjà passée${n > 1 ? 's' : ''} : elle${n > 1 ? 's' : ''} ne compter${n > 1 ? 'ont' : 'a'} plus dans les exports.`, `${X.count(n, [], ['order', 'orders'])} already placed: no longer counted in the exports.`) : '';
+    if ((n || set) && !confirm(tr(`Retirer ${full(d).toLowerCase()} ${slot} ?`, `Remove ${full(d)}, ${X.slotName(slot)}?`) + warn)) return;
     change((c) => (c.meals = c.meals.filter((x) => x.id !== id)), null);
   };
-  const date = h('input', { type: 'date', required: true, 'aria-label': 'Jour à ajouter', oninput: (e) => e.stopPropagation() });
+  const date = h('input', { type: 'date', required: true, 'aria-label': tr('Jour à ajouter', 'Day to add'), oninput: (e) => e.stopPropagation() });
   const pick = { midi: true, soir: false };
-  const pb = (slot) => h('button', { type: 'button', class: 'slotbtn', 'aria-pressed': String(pick[slot]), onclick: (e) => { pick[slot] = !pick[slot]; e.currentTarget.setAttribute('aria-pressed', String(pick[slot])); } }, cap(slot));
+  const pb = (slot) => h('button', { type: 'button', class: 'slotbtn', 'aria-pressed': String(pick[slot]), onclick: (e) => { pick[slot] = !pick[slot]; e.currentTarget.setAttribute('aria-pressed', String(pick[slot])); } }, cap(X.slotName(slot)));
   const add = (e) => {
     e.preventDefault();
     const d = date.value, slots = ['midi', 'soir'].filter((x) => pick[x]);
     if (!d || !ready()) return;
-    if (!slots.length) return toast('Choisis midi et/ou soir');
-    if (days.includes(d)) return toast('Ce jour existe déjà');
+    if (!slots.length) return toast(tr('Choisis midi et/ou soir', 'Choose lunch and/or dinner'));
+    if (days.includes(d)) return toast(tr('Ce jour existe déjà', 'This day already exists'));
     date.blur();
-    change((c) => { c.meals.push(...slots.map((slot) => blank(d, slot))); c.meals.sort((x, y) => (x.id < y.id ? -1 : 1)); }, 'Jour ajouté');
+    change((c) => { c.meals.push(...slots.map((slot) => blank(d, slot))); c.meals.sort((x, y) => (x.id < y.id ? -1 : 1)); }, tr('Jour ajouté', 'Day added'));
   };
   return h('details', { class: 'card fold', open: openSecs.has('days'), ontoggle: (e) => (e.target.open ? openSecs.add('days') : openSecs.delete('days')) },
-    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, 'Jours'), h('span', {}, `${plural(days.length, 'jour')} · ${S.meals.length} repas`))),
+    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, tr('Jours', 'Days')), h('span', {}, `${X.count(days.length, ['jour', 'jours'], ['day', 'days'])} · ${X.count(S.meals.length, ['repas', 'repas'], ['meal', 'meals'])}`))),
     days.map((d) => h('div', { class: 'item' }, h('span', { class: 'nm' }, X.dayName(d)),
-      ['midi', 'soir'].map((slot) => h('button', { class: 'slotbtn', 'aria-pressed': String(has(d, slot)), 'aria-label': `${cap(slot)} du ${full(d)}`, onclick: () => toggle(d, slot) }, cap(slot))))),
-    h('form', { class: 'addrow', onsubmit: add }, date, pb('midi'), pb('soir'), h('button', { class: 'go', 'aria-label': 'Ajouter ce jour' }, svg(I.plus))));
+      ['midi', 'soir'].map((slot) => h('button', { class: 'slotbtn', 'aria-pressed': String(has(d, slot)), 'aria-label': tr(`${cap(slot)} du ${full(d)}`, `${full(d)}, ${X.slotName(slot)}`), onclick: () => toggle(d, slot) }, cap(X.slotName(slot)))))),
+    h('form', { class: 'addrow', onsubmit: add }, date, pb('midi'), pb('soir'), h('button', { class: 'go', 'aria-label': tr('Ajouter ce jour', 'Add this day') }, svg(I.plus))));
 }
 // Rôle du contact : choisi dans la liste (traduit sur les pages en anglais) ou écrit à la main avec « Autre ».
 function rolePick(c) {
   const cur = X.roleEntry(c)?.[0] || (c.role ? 'autre' : '');
-  const other = h('input', { value: cur === 'autre' ? c.role : '', placeholder: 'Intitulé du rôle', hidden: cur !== 'autre', 'aria-label': 'Autre rôle' });
+  const other = h('input', { value: cur === 'autre' ? c.role : '', placeholder: tr('Intitulé du rôle', 'Role title'), hidden: cur !== 'autre', 'aria-label': tr('Autre rôle', 'Other role') });
   const sel = h('select', { onchange: () => { other.hidden = sel.value !== 'autre'; if (!other.hidden) other.focus(); } },
-    h('option', { value: '' }, '—'), X.ROLES.map(([id, fr]) => h('option', { value: id, selected: id === cur }, fr)), h('option', { value: 'autre', selected: cur === 'autre' }, 'Autre…'));
-  return { el: h('label', {}, 'Rôle', sel, other),
+    h('option', { value: '' }, '—'), X.ROLES.map(([id, fr, en]) => h('option', { value: id, selected: id === cur }, tr(fr, en))), h('option', { value: 'autre', selected: cur === 'autre' }, tr('Autre…', 'Other…')));
+  return { el: h('label', {}, tr('Rôle', 'Role'), sel, other),
     read: () => (sel.value === 'autre' ? { roleId: '', role: other.value.trim() } : { roleId: sel.value, role: X.ROLES.find((r) => r[0] === sel.value)?.[1] || '' }) };
 }
 function viewSettings() {
   const f = {}, field = (k, text, v, p = {}) => h('label', {}, text, (f[k] = h('input', { value: v, ...p })));
   const form = h('form', { onsubmit: (e) => {
     e.preventDefault();
-    if (!f.cfirst.value.trim() || !f.clast.value.trim()) return toast('Indique le prénom et le nom du contact');
-    if (!X.phoneIntl(f.phone.value)) return toast('Numéro de téléphone illisible');
+    if (!f.cfirst.value.trim() || !f.clast.value.trim()) return toast(tr('Indique le prénom et le nom du contact', 'Enter the contact’s first and last name'));
+    if (!X.phoneIntl(f.phone.value)) return toast(tr('Numéro de téléphone illisible', 'Unreadable phone number'));
     document.activeElement?.blur();
     change((c) => { c.event = { prod: f.prod.value.trim() || 'Arkane Média', logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value }; });
   } },
-  productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, 'Événement'), field('name', "Nom de l'événement", S.event.name), field('dates', 'Dates affichées', S.event.dates),
-    field('place', 'Lieu', S.event.place), field('address', 'Adresse du lieu (livraisons)', S.event.address)),
-  h('div', { class: 'card' }, h('h3', {}, 'Contact pour les équipes'), h('p', { class: 'mute' }, 'La personne qui organise les repas sur cet événement : toi, ou le régisseur que tu missionnes. Son nom figure aussi dans les mentions légales.'),
-    h('div', { class: 'two' }, field('cfirst', 'Prénom', S.contact.first || ''), field('clast', 'Nom', S.contact.last || '')),
-    h('div', { class: 'two' }, field('cnick', 'Surnom (facultatif)', S.contact.nick || '', { placeholder: 'Joe' }), (f.role = rolePick(S.contact)).el), field('phone', 'Téléphone', S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
-  h('button', { class: 'go savebar' }, 'Enregistrer les réglages'));
-  return [h('h1', {}, 'Réglages'), daysCard(), form, backupCard(), closeCard()];
+  productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Événement', 'Event')), field('name', tr("Nom de l'événement", 'Event name'), S.event.name), field('dates', tr('Dates affichées', 'Displayed dates'), S.event.dates),
+    field('place', tr('Lieu', 'Venue'), S.event.place), field('address', tr('Adresse du lieu (livraisons)', 'Venue address (deliveries)'), S.event.address)),
+  h('div', { class: 'card' }, h('h3', {}, tr('Contact pour les équipes', 'Contact for the teams')), h('p', { class: 'mute' }, tr('La personne qui organise les repas sur cet événement : toi, ou le régisseur que tu missionnes. Son nom figure aussi dans les mentions légales.', 'The person organising the meals for this event: you, or the manager you appoint. Their name also appears in the legal notice.')),
+    h('div', { class: 'two' }, field('cfirst', tr('Prénom', 'First name'), S.contact.first || ''), field('clast', tr('Nom', 'Last name'), S.contact.last || '')),
+    h('div', { class: 'two' }, field('cnick', tr('Surnom (facultatif)', 'Nickname (optional)'), S.contact.nick || '', { placeholder: 'Joe' }), (f.role = rolePick(S.contact)).el), field('phone', tr('Téléphone', 'Phone'), S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
+  h('button', { class: 'go savebar' }, tr('Enregistrer les réglages', 'Save the settings')));
+  const lang = h('div', { class: 'card' }, h('h3', {}, tr('Langue de la console', 'Console language')), langSeg(render),
+    h('p', { class: 'mute hint' }, tr('Ce réglage ne concerne que toi, sur cet appareil. Chaque chef d’équipe choisit sa langue ; les messages au restaurant restent en français.', 'This setting only affects you, on this device. Each team lead chooses their own language; messages to restaurants stay in French.')));
+  return [h('h1', {}, tr('Réglages', 'Settings')), lang, daysCard(), form, backupCard(), closeCard()];
 }
 // ---------- Production : nom, logo, couleur dominante ----------
 // Couleurs franches d'une image (ni gris, ni presque blanc ou noir), les plus présentes d'abord.
@@ -672,9 +682,9 @@ function productionCard(f, field) {
     const chips = [...found, ARKANE, st.color].reduce((l, c) => (l.some((x) => near(x, c)) ? l : [...l, c]), []);
     const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onchange: async (e) => {
       const file = e.target.files[0]; if (!file) return;
-      toast('Envoi du logo…');
+      toast(tr('Envoi du logo…', 'Uploading the logo…'));
       try {
-        const img = await createImageBitmap(file).catch(() => { throw new Error('Image illisible : essaie un PNG ou un JPG'); });
+        const img = await createImageBitmap(file).catch(() => { throw new Error(tr('Image illisible : essaie un PNG ou un JPG', 'Unreadable image: try a PNG or a JPG')); });
         const k = Math.min(1, 800 / Math.max(img.width, img.height)), c = h('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) });
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
@@ -682,22 +692,22 @@ function productionCard(f, field) {
         const cols = await logoColors('/api/photo/' + p.id);
         st.logo = p.id; st.logoInv = !!cols.dark; found = cols; if (cols[0]) st.color = cols[0];
         markDirty(); draw();
-        toast('Logo prêt : enregistre les réglages');
+        toast(tr('Logo prêt : enregistre les réglages', 'Logo ready: save the settings'));
       } catch (x) { toast(x.message); }
     } });
     const vars = brandVars(st.color, false);
-    box.replaceChildren(h('h3', {}, 'Production'), field('prod', 'Nom de la production', f.prod?.value ?? (S.event.prod || 'Arkane Média')),
+    box.replaceChildren(h('h3', {}, 'Production'), field('prod', tr('Nom de la production', 'Production name'), f.prod?.value ?? (S.event.prod || 'Arkane Média')),
       h('div', { class: 'lab' }, 'Logo'),
       h('div', { class: 'logorow' }, h('div', { class: 'logobox' }, h('img', { src, alt: 'Logo' })),
-        h('div', { class: 'logobtns' }, h('button', { type: 'button', onclick: () => fileIn.click() }, 'Changer le logo'),
-          st.logo && h('button', { type: 'button', class: 'link', onclick: () => { st.logo = ''; st.color = ARKANE; found = null; markDirty(); draw(); } }, 'Revenir au logo Arkane')), fileIn),
-      h('div', { class: 'lab' }, 'Couleur dominante'),
-      h('div', { class: 'swatches' }, chips.map((c) => h('button', { type: 'button', class: 'sw', style: `background:${c}`, 'aria-pressed': String(c.toLowerCase() === st.color.toLowerCase() || (near(c, st.color) && !chips.some((x) => x.toLowerCase() === st.color.toLowerCase()))), 'aria-label': 'Couleur ' + c, title: c === ARKANE ? 'Bleu Arkane' : c, onclick: () => pick(c) })),
-        h('label', { class: 'sw custom', title: 'Autre couleur' }, '+', h('input', { type: 'color', value: st.color, oninput: (e) => pick(e.target.value) }))),
-      !found.length && st.logo ? h('p', { class: 'mute small' }, 'Aucune couleur franche trouvée dans le logo : choisis-en une avec +.') : '',
+        h('div', { class: 'logobtns' }, h('button', { type: 'button', onclick: () => fileIn.click() }, tr('Changer le logo', 'Change the logo')),
+          st.logo && h('button', { type: 'button', class: 'link', onclick: () => { st.logo = ''; st.color = ARKANE; found = null; markDirty(); draw(); } }, tr('Revenir au logo Arkane', 'Back to the Arkane logo'))), fileIn),
+      h('div', { class: 'lab' }, tr('Couleur dominante', 'Main colour')),
+      h('div', { class: 'swatches' }, chips.map((c) => h('button', { type: 'button', class: 'sw', style: `background:${c}`, 'aria-pressed': String(c.toLowerCase() === st.color.toLowerCase() || (near(c, st.color) && !chips.some((x) => x.toLowerCase() === st.color.toLowerCase()))), 'aria-label': tr('Couleur ', 'Colour ') + c, title: c === ARKANE ? tr('Bleu Arkane', 'Arkane blue') : c, onclick: () => pick(c) })),
+        h('label', { class: 'sw custom', title: tr('Autre couleur', 'Other colour') }, '+', h('input', { type: 'color', value: st.color, oninput: (e) => pick(e.target.value) }))),
+      !found.length && st.logo ? h('p', { class: 'mute small' }, tr('Aucune couleur franche trouvée dans le logo : choisis-en une avec +.', 'No strong colour found in the logo: pick one with +.')) : '',
       h('div', { class: 'bprev', style: Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';') },
-        h('div', { class: 'bhero' }, h('small', {}, 'Aperçu'), h('b', {}, 'Jeudi, midi'), h('span', { class: 'bcta' }, 'Commander')),
-        h('span', { class: 'bbtn' }, 'Valider')));
+        h('div', { class: 'bhero' }, h('small', {}, tr('Aperçu', 'Preview')), h('b', {}, tr('Jeudi, midi', 'Thursday, lunch')), h('span', { class: 'bcta' }, tr('Commander', 'Order'))),
+        h('span', { class: 'bbtn' }, tr('Valider', 'Confirm'))));
     f.prod = box.querySelector('input');
   };
   draw();
@@ -705,18 +715,18 @@ function productionCard(f, field) {
 }
 // Fin de l'événement : efface les données personnelles, garde le reste pour les archives.
 function closeCard() {
-  const fmt = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-  if (S.closed) return h('div', { class: 'card' }, h('h3', {}, 'Événement terminé'),
-    h('p', { class: 'mute' }, `Clôturé le ${fmt(S.closed)}. Les noms, téléphones et remarques ont été effacés ; les liens des équipes affichent « événement terminé ». Les repas, quantités et montants restent pour les archives.`),
-    h('button', { type: 'button', class: 'wide', onclick: () => confirm('Rouvrir l’événement ? Les équipes pourront de nouveau commander et chaque chef devra remplir sa fiche.') && run(() => api('admin/reopen', { method: 'POST' }), 'Événement rouvert') }, 'Rouvrir l’événement'));
+  const fmt = (t) => fmtDate(t, { day: 'numeric', month: 'long', year: 'numeric' });
+  if (S.closed) return h('div', { class: 'card' }, h('h3', {}, tr('Événement terminé', 'Event over')),
+    h('p', { class: 'mute' }, tr(`Clôturé le ${fmt(S.closed)}. Les noms, téléphones et remarques ont été effacés ; les liens des équipes affichent « événement terminé ». Les repas, quantités et montants restent pour les archives.`, `Closed on ${fmt(S.closed)}. Names, phone numbers and notes have been erased; the team links show “event over”. Meals, quantities and amounts are kept for the records.`)),
+    h('button', { type: 'button', class: 'wide', onclick: () => confirm(tr('Rouvrir l’événement ? Les équipes pourront de nouveau commander et chaque chef devra remplir sa fiche.', 'Reopen the event? Teams will be able to order again and each team lead will have to fill in their details.')) && run(() => api('admin/reopen', { method: 'POST' }), tr('Événement rouvert', 'Event reopened')) }, tr('Rouvrir l’événement', 'Reopen the event')));
   const last = S.meals.map((m) => m.date).sort().at(-1), auto = last && new Date(Date.parse(last + 'T12:00:00Z') + 8 * 86400000);
-  return h('div', { class: 'card' }, h('h3', {}, 'Fin de l’événement'),
-    h('p', { class: 'mute' }, `Clôturer efface les noms et téléphones des chefs, le contact ci-dessus et les remarques des commandes. Les repas, quantités et montants sont gardés.${auto ? ` Sans action de ta part, c’est fait automatiquement le ${fmt(auto)}.` : ''}`),
+  return h('div', { class: 'card' }, h('h3', {}, tr('Fin de l’événement', 'End of the event')),
+    h('p', { class: 'mute' }, tr(`Clôturer efface les noms et téléphones des chefs, le contact ci-dessus et les remarques des commandes. Les repas, quantités et montants sont gardés.${auto ? ` Sans action de ta part, c’est fait automatiquement le ${fmt(auto)}.` : ''}`, `Closing erases the team leads’ names and phone numbers, the contact above and the order notes. Meals, quantities and amounts are kept.${auto ? ` If you do nothing, it happens automatically on ${fmt(auto)}.` : ''}`)),
     h('button', { type: 'button', class: 'wide danger', onclick: () => {
-      if (!confirm('Clôturer l’événement ?\n\nLes données personnelles seront effacées définitivement et les équipes ne pourront plus commander.')) return;
-      if (!confirm('Dernière confirmation : as-tu téléchargé une sauvegarde si tu en as besoin ?')) return;
-      run(() => api('admin/close', { method: 'POST', body: { summary: Bil.summary(S) } }), 'Événement clôturé');
-    } }, 'Clôturer l’événement'));
+      if (!confirm(tr('Clôturer l’événement ?\n\nLes données personnelles seront effacées définitivement et les équipes ne pourront plus commander.', 'Close the event?\n\nPersonal data will be permanently erased and teams will no longer be able to order.'))) return;
+      if (!confirm(tr('Dernière confirmation : as-tu téléchargé une sauvegarde si tu en as besoin ?', 'Last confirmation: have you downloaded a backup if you need one?'))) return;
+      run(() => api('admin/close', { method: 'POST', body: { summary: Bil.summary(S) } }), tr('Événement clôturé', 'Event closed'));
+    } }, tr('Clôturer l’événement', 'Close the event')));
 }
 // Sauvegarde complète (réglages, équipes, liens, commandes, photos) dans un fichier, et restauration.
 // Les photos sont chargées à l'avance : le téléchargement part ainsi dans le geste de l'utilisateur
@@ -744,34 +754,35 @@ function backupCard() {
       const missing = photoIds().length - Object.keys(photos).length;
       download(`catering-sauvegarde-${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}-${p(t.getHours())}h${p(t.getMinutes())}.json`,
         JSON.stringify({ app: 'arkane-repas', savedAt: t.toISOString(), state: S, photos }), 'application/json');
-      if (missing) toast(`${missing} photo(s) pas encore chargée(s) : refais une sauvegarde dans un instant pour les inclure`);
+      if (missing) toast(tr(`${missing} photo(s) pas encore chargée(s) : refais une sauvegarde dans un instant pour les inclure`, `${missing} photo(s) not loaded yet: make another backup in a moment to include them`));
     } catch (e) { toast(e.message); }
   };
   const restore = async (file) => {
     let d;
-    try { d = JSON.parse(await file.text()); } catch { return toast('Ce fichier n’est pas une sauvegarde.'); }
+    try { d = JSON.parse(await file.text()); } catch { return toast(tr('Ce fichier n’est pas une sauvegarde.', 'This file is not a backup.')); }
     const s = d?.state;
-    if (!s?.meals || !s.orders) return toast('Ce fichier n’est pas une sauvegarde.');
-    const when = d.savedAt ? new Date(d.savedAt).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : 'date inconnue';
-    if (!confirm(`Restaurer la sauvegarde du ${when} ?\n\n${s.event?.name || 'Événement'}\n${s.services.length} équipes · ${Object.keys(s.orders).length} commandes${s.closed ? ' · événement clôturé' : ''}\n\nTout ce qui est actuellement dans l’app sera remplacé : réglages, équipes, liens et commandes.`)) return;
-    if (!confirm('Dernière confirmation : remplacer les données actuelles par cette sauvegarde ?')) return;
-    run(() => api('admin/restore', { method: 'POST', body: d }), 'Sauvegarde restaurée');
+    if (!s?.meals || !s.orders) return toast(tr('Ce fichier n’est pas une sauvegarde.', 'This file is not a backup.'));
+    const when = d.savedAt ? fmtDate(d.savedAt, { dateStyle: 'long', timeStyle: 'short' }) : tr('date inconnue', 'unknown date');
+    const what = `${s.event?.name || tr('Événement', 'Event')}\n${X.count(s.services.length, ['équipe', 'équipes'], ['team', 'teams'])} · ${X.count(Object.keys(s.orders).length, ['commande', 'commandes'], ['order', 'orders'])}${s.closed ? tr(' · événement clôturé', ' · event closed') : ''}`;
+    if (!confirm(tr(`Restaurer la sauvegarde du ${when} ?\n\n${what}\n\nTout ce qui est actuellement dans l’app sera remplacé : réglages, équipes, liens et commandes.`, `Restore the backup from ${when}?\n\n${what}\n\nEverything currently in the app will be replaced: settings, teams, links and orders.`))) return;
+    if (!confirm(tr('Dernière confirmation : remplacer les données actuelles par cette sauvegarde ?', 'Last confirmation: replace the current data with this backup?'))) return;
+    run(() => api('admin/restore', { method: 'POST', body: d }), tr('Sauvegarde restaurée', 'Backup restored'));
   };
   const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); } });
-  return h('div', { class: 'card' }, h('h3', {}, 'Sauvegarde'),
-    h('p', { class: 'mute' }, 'Tout l’événement dans un fichier : réglages, équipes, liens, commandes et photos. Garde-le en lieu sûr, il contient les liens secrets et les numéros des chefs.'),
-    h('button', { type: 'button', class: 'wide', onclick: save }, svg(I.export), 'Télécharger la sauvegarde'),
-    input, h('button', { type: 'button', class: 'wide', onclick: () => input.click() }, 'Restaurer une sauvegarde…'));
+  return h('div', { class: 'card' }, h('h3', {}, tr('Sauvegarde', 'Backup')),
+    h('p', { class: 'mute' }, tr('Tout l’événement dans un fichier : réglages, équipes, liens, commandes et photos. Garde-le en lieu sûr, il contient les liens secrets et les numéros des chefs.', 'The whole event in one file: settings, teams, links, orders and photos. Keep it somewhere safe: it contains the secret links and the team leads’ numbers.')),
+    h('button', { type: 'button', class: 'wide', onclick: save }, svg(I.export), tr('Télécharger la sauvegarde', 'Download the backup')),
+    input, h('button', { type: 'button', class: 'wide', onclick: () => input.click() }, tr('Restaurer une sauvegarde…', 'Restore a backup…')));
 }
 
 // ---------- Cadre : en-tête, onglets du bas ----------
-const TABS = [['repas', 'Repas', I.meal], ['resto', 'Restos', I.store], ['equipes', 'Équipes', I.users], ['exports', 'Exports', I.export], ['reglages', 'Réglages', I.gear]];
+const TABS = () => [['repas', tr('Repas', 'Meals'), I.meal], ['resto', tr('Restos', 'Restaurants'), I.store], ['equipes', tr('Équipes', 'Teams'), I.users], ['exports', 'Exports', I.export], ['reglages', tr('Réglages', 'Settings'), I.gear]];
 function header(out) {
   return h('header', { class: 'top' }, logo(() => { if (tab === 'repas' && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; restId = null; openRow = null; render(); scrollTo(0, 0); }),
     h('div', { class: 'ttl' }, h('b', {}, 'Console'), S?.event?.name && h('span', {}, S.event.name)),
-    out && ibtn(I.logout, 'Déconnexion', async () => { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
+    out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
 }
-const nav = () => h('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS.map(([id, name, ic]) => h('button', { 'aria-current': tab === id ? 'page' : null,
+const nav = () => h('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS().map(([id, name, ic]) => h('button', { 'aria-current': tab === id ? 'page' : null,
   onclick: () => { if (tab === id && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = id; restId = null; openRow = null; render(); scrollTo(0, 0); } },
 h('span', { class: 'ico' }, svg(ic)), h('span', {}, name))));
 function loginView() {
@@ -779,11 +790,11 @@ function loginView() {
   document.querySelectorAll('dialog').forEach((d) => d.close());
   document.body.classList.remove('dirty', 'app');
   const p = h('input', { type: 'password', autocomplete: 'current-password', required: true }), err = h('p', { class: 'danger', role: 'alert' });
-  root.replaceChildren(h('div', { class: 'login' }, logo(), h('h1', {}, "Console d'administration"), h('form', { class: 'card', onsubmit: async (e) => {
+  root.replaceChildren(h('div', { class: 'login' }, logo(), langSeg(loginView), h('h1', {}, tr("Console d'administration", 'Admin console')), h('form', { class: 'card', onsubmit: async (e) => {
     e.preventDefault(); err.textContent = '';
     try { await api('admin/login', { method: 'POST', body: { password: p.value } }); await start(); }
     catch (x) { err.textContent = x.message; p.value = ''; p.focus(); }
-  } }, h('input', { type: 'text', autocomplete: 'username', value: 'admin', hidden: true }), h('label', {}, 'Mot de passe', p), err, h('button', { class: 'go wide' }, 'Se connecter'))));
+  } }, h('input', { type: 'text', autocomplete: 'username', value: 'admin', hidden: true }), h('label', {}, tr('Mot de passe', 'Password'), p), err, h('button', { class: 'go wide' }, tr('Se connecter', 'Sign in')))));
 }
 function render() {
   if (!S) return;
@@ -813,4 +824,4 @@ footer();
 setInterval(poll, 10000);
 document.addEventListener('visibilitychange', poll);
 try { await start(); }
-catch (e) { if (e.status === 401) loginView(); else root.replaceChildren(header(false), h('p', {}, e.message), h('button', { onclick: () => location.reload() }, 'Réessayer')); }
+catch (e) { if (e.status === 401) loginView(); else root.replaceChildren(header(false), h('p', {}, e.message), h('button', { onclick: () => location.reload() }, tr('Réessayer', 'Try again'))); }

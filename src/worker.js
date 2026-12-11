@@ -6,7 +6,7 @@ import { isPast, svcView, svcsOf, assigned, parseOrderId, phoneIntl, ROLES, MAX_
 
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
 const fail = (error, status = 400) => json({ error }, status);
-// Messages d'erreur montrés aux chefs, en anglais quand leur page l'est (en-tête x-lang).
+// Messages d'erreur en anglais quand la page (chef ou console) l'est : en-tête x-lang.
 const EN = {
   "Ce lien n'est plus valable. Demande le lien de ton équipe à l'organisateur.": 'This link is no longer valid. Ask the organiser for your team’s link.',
   'Cet événement est terminé. Merci et à bientôt !': 'This event is over. Thank you and see you soon!',
@@ -20,8 +20,24 @@ const EN = {
   "Cette commande vient d'être modifiée ailleurs.": 'This order has just been changed on another device.',
   'Choisis les plats dans la carte.': 'Choose the dishes from the menu.',
   'Introuvable': 'Not found',
+  'Indique combien vous êtes': 'Enter how many of you there are',
+  'Choisis au moins un plat': 'Choose at least one dish',
+  'Erreur du serveur, réessaie': 'Server error, please try again',
+  'Connecte-toi pour continuer': 'Sign in to continue',
+  "Le mot de passe admin n'est pas configuré": 'The admin password is not set up',
+  "Trop d'essais. Réessaie dans 5 min.": 'Too many attempts. Try again in 5 min.',
+  'Mot de passe incorrect': 'Wrong password',
+  'Ajoute d’abord des jours de repas à venir : sinon les données seraient effacées aussitôt.': 'First add upcoming meal days: otherwise the data would be erased straight away.',
+  "Cette équipe n'existe plus": 'This team no longer exists',
+  'Format non accepté : photo ou PDF uniquement': 'Format not accepted: photo or PDF only',
+  'Fichier trop lourd (1,9 Mo maximum) : prends plutôt une photo': 'File too large (1.9 MB maximum): take a photo instead',
+  "L'admin a été modifié ailleurs : la page a été rechargée, refais ta modification.": 'The console was changed elsewhere: the page has been reloaded, please make your change again.',
+  'Données invalides': 'Invalid data',
+  'Garde au moins un jour.': 'Keep at least one day.',
+  'Date invalide ou en double.': 'Invalid or duplicate date.',
+  'Ce fichier n’est pas une sauvegarde valide.': 'This file is not a valid backup.',
 };
-const PARTS = [[/^Plat supprimé/, 'Deleted dish'], [/ : plus à la carte$/, ': no longer on the menu'], [/ : Plus à la carte$/, ': no longer on the menu'], [/ : Indisponible : /, ': unavailable: '], [/ : Indisponible$/, ': unavailable'], [/ : (.+) à choisir$/, ': choose $1']];
+const PARTS = [[/^Trop d'essais\. Réessaie dans (\d+) min\.$/, 'Too many attempts. Try again in $1 min.'], [/^« (.+) » a déjà été commandé : masque-le au lieu de le supprimer\.$/, '“$1” has already been ordered: hide it instead of deleting it.'], [/^Plat supprimé/, 'Deleted dish'], [/ : plus à la carte$/, ': no longer on the menu'], [/ : Plus à la carte$/, ': no longer on the menu'], [/ : Indisponible : /, ': unavailable: '], [/ : Indisponible$/, ': unavailable'], [/ : (.+) à choisir$/, ': choose $1']];
 async function inLang(res, lang) {
   if (lang !== 'en' || res.ok) return res;
   const { error } = await res.clone().json().catch(() => ({}));
@@ -157,11 +173,12 @@ export class Store extends DurableObject {
     return fail('Introuvable', 404);
   }
 
-  async fetch(req) {
+  async fetch(req) { return inLang(await this.handle(req), req.headers.get('x-lang')); }
+  async handle(req) {
     if (!this.planned) { this.planned = true; await this.schedule(await this.config()); }
     const { pathname: p } = new URL(req.url);
     const route = `${req.method} ${p}`;
-    if (p.startsWith('/api/chef/')) return inLang(await this.chef(req, p, route), req.headers.get('x-lang'));
+    if (p.startsWith('/api/chef/')) return this.chef(req, p, route);
     if (req.method === 'GET' && p.startsWith('/api/photo/')) {
       const f = await this.ctx.storage.get('photo:' + p.slice(11));
       return f ? new Response(f.data, { headers: { 'content-type': f.type, 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=86400' } }) : fail('Introuvable', 404);

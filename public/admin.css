@@ -147,3 +147,5 @@ dialog.qr button.qclose svg{width:26px;height:26px}
 .bhero .bcta{margin-top:8px;background:#fff;color:var(--brandink);font-weight:800;font-size:14px;padding:6px 14px;border-radius:99px}
 .bbtn{display:block;text-align:center;padding:12px;border-radius:14px;background:var(--fill);color:var(--on);font-weight:700}
 .hint{font-size:13px;margin:8px 0 0}
+.login .langseg{margin:0 auto 14px;max-width:320px}
+.langseg button{white-space:nowrap}

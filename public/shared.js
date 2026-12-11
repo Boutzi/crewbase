@@ -4,8 +4,10 @@ let L = 'fr';
 export const setLang = (l) => { L = l === 'en' ? 'en' : 'fr'; return L; };
 export const getLang = () => L;
 export const tr = (fr, en) => (L === 'en' ? en : fr);
+// Exécute fn dans une langue donnée (ex. messages aux restaurants, toujours en français).
+export const withLang = (l, fn) => { const was = L; L = l === 'en' ? 'en' : 'fr'; try { return fn(); } finally { L = was; } };
 // « 3 plats » / « 3 dishes » : formes [singulier, pluriel] dans chaque langue.
-export const count = (n, fr, en) => `${n} ${(L === 'en' ? en : fr)[n > 1 ? 1 : 0]}`;
+export const count = (n, fr, en) => `${n} ${(L === 'en' ? en : fr)[(L === 'en' ? n !== 1 : n > 1) ? 1 : 0]}`;
 // Rôles proposés pour le contact des équipes : [identifiant, français, anglais]. « Autre » = texte libre (contact.role).
 export const ROLES = [
   ['producteur', 'Producteur', 'Producer'],
@@ -123,7 +125,7 @@ export function endOf(m, time) {
 export const span = (m, time) => [time, endOf(m, time)].filter(Boolean).map(hour).join(' - ');
 export const dayName = (d) => { const s = new Date(d + 'T12:00:00Z').toLocaleDateString(L === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); return s[0].toUpperCase() + s.slice(1); };
 export const mealName = (m) => `${dayName(m.date)}, ${slotName(m.slot)}`;
-export const mealShort = (m) => `${dayName(m.date).slice(0, 3)}. ${+m.date.slice(8)} ${m.slot}`;
+export const mealShort = (m) => `${dayName(m.date).slice(0, 3)}. ${+m.date.slice(8)} ${slotName(m.slot)}`;
 export const mapsUrl = (name, address) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name} ${address}`);
 
 // Téléphone saisi « à la française » -> 33761896251 (sans +), ou '' si illisible.

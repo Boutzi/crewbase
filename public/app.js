@@ -7,10 +7,10 @@ const hash = location.hash.slice(1);
 const admin = hash.startsWith('admin=') ? hash.slice(6) : null;
 const call = (path, o = {}) => api((admin ? `admin/team/${encodeURIComponent(admin)}/` : 'chef/') + path, { ...o, headers: admin ? {} : { 'x-team-token': hash, 'x-lang': X.getLang() } });
 const tr = X.tr;
-// Langue : choisie par le chef à sa première visite (gardée dans sa fiche et sur l'appareil). L'admin reste en français.
+// Langue : choisie par le chef à sa première visite (gardée dans sa fiche et sur l'appareil). L'admin garde celle de sa console.
 // Avant tout choix (écran d'erreur, chargement) : la langue du téléphone.
 const saved = ls.get('lang');
-X.setLang(admin ? 'fr' : saved || (/^fr\b/i.test(navigator.language || 'fr') ? 'fr' : 'en'));
+X.setLang(admin ? ls.get('adminLang') || 'fr' : saved || (/^fr\b/i.test(navigator.language || 'fr') ? 'fr' : 'en'));
 let langChosen = admin || !!saved;
 function useLang(l) {
   X.setLang(l); ls.set('lang', X.getLang()); langChosen = true;
@@ -403,7 +403,7 @@ function render() {
   document.documentElement.lang = X.getLang();
   document.title = tr(`Repas ${S.team.name}`, `Meals · ${S.team.name}`);
   const kids = !admin && !S.team.chef && !langChosen ? langView() : !admin && (!S.team.chef || profile) ? profileView()
-    : [admin && h('div', { class: 'warn' }, `Mode admin : tu modifies les commandes de ${S.team.name}. `, h('a', { href: '/admin' }, "Retour à l'admin")), s ? mealView(s) : landing(), contactCard()];
+    : [admin && h('div', { class: 'warn' }, tr(`Mode admin : tu modifies les commandes de ${S.team.name}. `, `Admin mode: you are editing ${S.team.name}’s orders. `), h('a', { href: '/admin' }, tr("Retour à l'admin", 'Back to the console'))), s ? mealView(s) : landing(), contactCard()];
   root.replaceChildren(...[kids].flat(Infinity).filter(Boolean));
   document.body.classList.toggle('locked', !!(s && cartOpen));
   const t = root.querySelector('.top'); if (t) document.documentElement.style.setProperty('--toph', t.offsetHeight + 'px');
