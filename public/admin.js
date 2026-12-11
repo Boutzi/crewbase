@@ -1,0 +1,765 @@
+import { h, toast, api, svg, ICONS, logo, footer, setBrand, brandInk, brandVars, ARKANE, hex, hsl, rgb } from './ui.js';
+import * as X from './shared.js';
+import * as Rep from './reports.js';
+import * as Bil from './bilan.js';
+import { generate, correction } from './lean-qr.js';
+
+const root = document.getElementById('app');
+// tab : onglet du bas. sub : sous-onglet d'un repas (suivi, commande, reglages). restSub : carte ou infos d'un restaurant.
+let S = null, tab = 'repas', sub = null, mealId, restId = null, restSub = 'carte', q = '', openRow = null, day = null, busy = false, dirty = false;
+const openSecs = new Set(); // rubriques de carte dépliées
+const uid = () => 'x' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+const R = (id) => S.restaurants.find((r) => r.id === id);
+// Le jour affiché a pu être retiré entre-temps : on revient alors au prochain repas.
+const M = () => {
+  const m = S.meals.find((x) => x.id === mealId) || S.meals.find((x) => x.date >= today() && !X.isPast(X.svcView(x, 1))) || S.meals[0];
+  mealId = m.id;
+  return m;
+};
+const wa = (t) => 'https://wa.me/?text=' + encodeURIComponent(t);
+const num = (v) => parseFloat(String(v).replace(',', '.')) || 0;
+const linkOf = (t) => `${location.origin}/e#${t.token}`;
+const today = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Paris' });
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+const I = {
+  meal: '<path fill="currentColor" d="M7 2h1.6v6.2h1V2h1.6v6.2h1V2h1.6v7.4a3 3 0 0 1-2.4 2.9V22H9.6v-9.7A3 3 0 0 1 7 9.4V2Zm10.5 0c1.4 0 2.5 2.4 2.5 6v5h-2.2v9H16V2.3c.5-.2 1-.3 1.5-.3Z"/>',
+  store: '<path fill="currentColor" d="M4.2 3h15.6l1.7 5.6a3.4 3.4 0 0 1-2.5 3.9V21H5V12.5a3.4 3.4 0 0 1-2.5-3.9L4.2 3Zm2.6 9.5V19h3.4v-4.5h3.6V19h3.4v-6.5a3.4 3.4 0 0 1-2.6-1.1 3.4 3.4 0 0 1-5.2 0 3.4 3.4 0 0 1-2.6 1.1Z"/>',
+  users: '<path fill="currentColor" d="M9 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8.3C2 16.6 5.1 14 9 14s7 2.6 7 5.8V21H2v-1.2Zm15.5-8.6a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm.4 2.3c-.9 0-1.7.2-2.4.5A7.7 7.7 0 0 1 18 19.8V21h4v-1.2c0-3-2-5.6-4.1-6.3Z"/>',
+  export: '<path fill="currentColor" d="M11 3h2v9.6l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3V3ZM4 19h16v2H4v-2Z"/>',
+  gear: '<path fill="currentColor" fill-rule="evenodd" d="M13.6 2h-3.2l-.5 2.6a8 8 0 0 0-1.9 1.1L5.5 4.8 3.9 7.6 5.9 9.4a8 8 0 0 0 0 2.2l-2 1.8 1.6 2.8 2.5-.9c.6.5 1.2.8 1.9 1.1l.5 2.6h3.2l.5-2.6c.7-.3 1.3-.6 1.9-1.1l2.5.9 1.6-2.8-2-1.8a8 8 0 0 0 0-2.2l2-1.8-1.6-2.8-2.5.9a8 8 0 0 0-1.9-1.1L13.6 2ZM12 14.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" transform="translate(0 1)"/>',
+  logout: '<path fill="currentColor" d="M10 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-9v-2h9V5h-9V3Zm1.6 4.6L13 6.2 18.8 12 13 17.8l-1.4-1.4 3.4-3.4H3v-2h12l-3.4-3.4Z"/>',
+  copy: '<path fill="currentColor" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8V3ZM5 7h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v11h10V9H5Z"/>',
+  qr: '<path fill="currentColor" d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-5 5h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-2.5-2.5h2v2h-2v-2Z"/>',
+  grip: '<path fill="currentColor" d="M9 5a1.6 1.6 0 1 1 0 3.2A1.6 1.6 0 0 1 9 5Zm6 0a1.6 1.6 0 1 1 0 3.2A1.6 1.6 0 0 1 15 5ZM9 10.4a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2Zm6 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2ZM9 15.8a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2Zm6 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2Z"/>',
+  close: '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/>',
+  more: '<path fill="currentColor" d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/>',
+  bell: '<path fill="currentColor" d="M12 2a6 6 0 0 1 6 6v4.6l2 3.4H4l2-3.4V8a6 6 0 0 1 6-6Zm-2.5 16h5a2.5 2.5 0 0 1-5 0Z"/>',
+  plus: '<path fill="currentColor" d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7V4Z"/>',
+  back: '<path fill="currentColor" d="M15.4 4.6 16.8 6l-6 6 6 6-1.4 1.4L8 12l7.4-7.4Z"/>',
+  search: '<path fill="currentColor" d="M10.5 3a7.5 7.5 0 0 1 6 12l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/>',
+  pin: '<path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>',
+};
+
+// Exécute un appel admin qui renvoie le nouvel état. Une session expirée ramène à la connexion.
+async function run(fn, msg) {
+  if (busy) return false;
+  busy = true;
+  let ok = false;
+  try { S = await fn(); if (msg) toast(msg); ok = true; }
+  catch (e) {
+    toast(e.message);
+    if (e.status === 401) { busy = false; loginView(); return false; }
+    if (e.status === 409) try { S = await api('admin/state'); } catch {}
+  }
+  busy = false; render(); return ok;
+}
+const change = (fn, msg = 'Enregistré') => run(() => {
+  const { orders, archives, ...c } = structuredClone(S);
+  c.services.forEach((s) => delete s.chef); // le serveur garde le chef, sauf s'il est modifié ici
+  fn(c);
+  return api('admin/config', { method: 'PUT', body: c });
+}, msg);
+const inRest = (id, fn, msg) => change((c) => fn(c.restaurants.find((r) => r.id === id)), msg);
+const inMeal = (id, fn, msg) => change((c) => fn(c.meals.find((m) => m.id === id)), msg);
+
+// Une saisie non enregistrée fait apparaître la barre « Enregistrer » et protège contre un départ par erreur.
+const markDirty = () => { dirty = true; document.body.classList.add('dirty'); };
+const leave = () => !dirty || confirm('Tu as des modifications non enregistrées. Les abandonner ?');
+
+function dialog(title, build) {
+  const d = h('dialog', { onclose: () => d.remove() }, h('h3', {}, title));
+  d.append(...[build(() => d.close())].flat(Infinity).filter(Boolean), h('button', { class: 'wide', onclick: () => d.close() }, 'Fermer'));
+  document.body.append(d); d.showModal();
+}
+async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Copié'); } catch { toast('Copie impossible : sélectionne le texte'); } }
+function download(name, content, type = 'text/csv') {
+  const url = URL.createObjectURL(new Blob([content], { type: type + ';charset=utf-8' }));
+  const a = h('a', { href: url, download: name, hidden: true });
+  document.body.append(a); a.click(); a.remove(); // lien attaché à la page : plus fiable sur iPhone
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+// Petits composants communs
+const seg = (items, cur, pick) => h('div', { class: 'seg', role: 'tablist' }, items.map(([id, name]) => h('button', { role: 'tab', 'aria-pressed': String(id === cur), onclick: () => id !== cur && pick(id) }, name)));
+const empty = (title, text, btn) => h('div', { class: 'card empty' }, h('b', {}, title), text && h('p', {}, text), btn);
+const ibtn = (icon, label, onclick, cls = '') => h('button', { class: 'ib ' + cls, 'aria-label': label, title: label, onclick }, svg(icon));
+const sw = (on, set, label) => h('input', { type: 'checkbox', class: 'switch', checked: on, 'aria-label': label, oninput: (e) => e.stopPropagation(), onchange: (e) => { e.target.blur(); set(e.target.checked); } });
+
+// ---------- Onglet Repas ----------
+const back = (v) => X.hour(v.time) + (X.endOf(v, v.time) ? ` (reprise à ${X.hour(X.endOf(v, v.time))})` : '');
+function inviteText(m) {
+  const vs = Rep.views(S, m), two = vs.length > 1;
+  return [`*Repas ${X.mealName(m).toLowerCase()}*`, ...vs.flatMap((v) => {
+    const r = R(v.restaurantId);
+    return ['', (two ? `*Service ${v.svc}* : ` : '') + r.name + (!v.mode && r.address ? `, ${r.address}` : ''), v.mode ? `Repas apporté : ${S.event.place}` : null,
+      v.time ? `${v.mode ? 'Repas' : 'Rendez-vous sur place'} à ${back(v)}` : null, v.deadline ? `Commande à passer avant ${X.hour(v.deadline)}` : null, v.info || null];
+  }), '', 'Choisissez vos plats avec le lien de votre équipe.'].filter((x) => x || x === '').join('\n');
+}
+const MODES = [['', 'Sur place'], ['emporter', 'À emporter'], ['livraison', 'Livraison']];
+const MINS = [0, 30, 45, 60, 75, 90, 105, 120, 150, 180];
+const modeName = (v) => ({ emporter: 'À emporter', livraison: 'Livraison' }[v.mode] || 'Sur place');
+// Résumé d'un service sur une ligne : « Bellagio · Sur place · 12h - 13h · avant 11h30 ».
+const svcLine = (v, m) => [R(v.restaurantId)?.name || 'Aucun restaurant', v.restaurantId && modeName(v), v.time && X.span({ ...v, slot: m.slot }, v.time), v.deadline && 'avant ' + X.hour(v.deadline)].filter(Boolean).join(' · ');
+// Champs d'un service. sv : ses réglages ; onChange : prévient la liste des équipes (libellés).
+function serviceFields(sv, m, onChange) {
+  const f = {}, timeText = h('span', {}), pickText = h('span', {});
+  f.restaurantId = h('select', { onchange: onChange }, h('option', { value: '' }, 'Aucun (service masqué)'), S.restaurants.map((x) => h('option', { value: x.id, selected: x.id === sv.restaurantId }, x.name)));
+  f.mode = h('select', { onchange: () => sync() }, MODES.map(([v, t]) => h('option', { value: v, selected: v === (sv.mode || '') }, t)));
+  f.time = h('input', { type: 'time', value: sv.time || '', onchange: onChange });
+  f.duration = h('select', {}, MINS.map((n) => h('option', { value: n, selected: n === X.durationOf({ ...sv, slot: m.slot }) }, !n ? 'Non précisée' : n < 60 ? n + ' min' : X.hour(`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`))));
+  f.deadline = h('input', { type: 'time', value: sv.deadline || '' });
+  f.pickup = h('input', { type: 'time', value: sv.pickup || '' });
+  f.info = h('textarea', { value: sv.info || '', maxlength: 500, rows: 3, placeholder: 'Ex. Entrée par la terrasse' });
+  const pickup = h('label', {}, pickText, f.pickup);
+  const sync = () => {
+    const v = f.mode.value;
+    timeText.textContent = v ? 'Heure du repas' : 'Rendez-vous';
+    pickText.textContent = v === 'emporter' ? 'Heure de retrait' : 'Heure de livraison';
+    pickup.hidden = !v;
+  };
+  sync();
+  return {
+    el: [h('div', { class: 'two' }, h('label', {}, 'Restaurant', f.restaurantId), h('label', {}, 'Mode', f.mode)),
+      h('div', { class: 'two' }, h('label', {}, timeText, f.time), h('label', {}, 'Durée', f.duration)),
+      h('div', { class: 'two' }, h('label', {}, 'Commande avant', f.deadline), pickup),
+      h('label', {}, 'Info pour les équipes', f.info)],
+    read: () => Object.fromEntries(Object.entries(f).map(([k, x]) => [k, k === 'duration' ? Number(x.value) : x.value.trim()])),
+  };
+}
+// Un service, replié sur son résumé, déplié pour le modifier. Le résumé suit la saisie.
+function serviceCard(n, s, m, open, extra) {
+  const line = h('span', {}, svcLine(s.read(), m));
+  const d = h('details', { class: 'card svc', open, oninput: () => (line.textContent = svcLine(s.read(), m)), onchange: () => (line.textContent = svcLine(s.read(), m)) },
+    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, 'Service ' + n), line)), s.el, extra);
+  return d;
+}
+// Équipes du repas et service de chacune. svcs() : les champs des services affichés.
+function teamPicker(m, svcs) {
+  const sel = new Set(m.teams), a = Object.fromEntries(S.services.map((t) => [t.id, X.assigned(m, t.id)])), box = h('div', {}), count = h('span', {});
+  const touch = () => { markDirty(); draw(); };
+  const tip = (n) => { const s = svcs()[n - 1]?.read(); return s ? [R(s.restaurantId)?.name, s.time && X.hour(s.time)].filter(Boolean).join(' · ') : ''; };
+  // Une équipe a au moins un service ; un service retiré du repas sort de sa liste.
+  const mine = (id) => { const n = svcs().length, l = (a[id] || [1]).filter((k) => k <= n); return l.length ? l : [1]; };
+  const flip = (id, k) => { const l = mine(id); a[id] = l.includes(k) ? (l.length > 1 ? l.filter((x) => x !== k) : l) : [...l, k].sort(); touch(); };
+  const draw = () => {
+    count.textContent = `${sel.size} sur ${S.services.length}`;
+    box.replaceChildren(...S.services.map((t) => h('div', { class: 'team' },
+      h('div', { class: 'tline' }, h('b', {}, t.name), sw(sel.has(t.id), (on) => { on ? sel.add(t.id) : sel.delete(t.id); touch(); }, (sel.has(t.id) ? 'Retirer ' : 'Inviter ') + t.name)),
+      sel.has(t.id) && svcs().length > 1 && h('div', { class: 'svcpick', role: 'group', 'aria-label': 'Services de ' + t.name },
+        svcs().map((_, i) => h('button', { type: 'button', 'aria-pressed': String(mine(t.id).includes(i + 1)), title: tip(i + 1), onclick: () => flip(t.id, i + 1) }, `S${i + 1}`))))));
+  };
+  draw();
+  const el = h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, 'Équipes'), count), h('button', { type: 'button', class: 'link', onclick: () => { S.services.forEach((t) => sel.add(t.id)); touch(); } }, 'Tout cocher')),
+    S.services.length ? box : h('p', { class: 'mute' }, 'Aucune équipe'));
+  return { el, draw, value: () => ({ teams: [...sel], assign: Object.fromEntries([...sel].map((t) => [t, mine(t)]).filter(([, l]) => l.join() !== '1')) }) };
+}
+
+function mealPicker() {
+  return h('div', { class: 'picker' }, h('div', { class: 'chips' }, S.meals.map((x) => {
+    const st = x.locked ? 'is-lock' : x.services.some((s) => s.restaurantId) ? 'is-on' : 'is-off';
+    return h('button', { class: 'chip ' + st, 'aria-pressed': String(x.id === mealId), onclick: () => { if (x.id === mealId || !leave()) return; mealId = x.id; sub = null; openRow = null; render(); scrollTo(0, 0); } },
+      X.mealShort(x), x.locked && svg(ICONS.lock));
+  })));
+}
+// Heure limite d'un service, relative à maintenant.
+function limitTag(v) {
+  const left = X.minutesLeft(v);
+  if (left == null || X.isPast(v)) return null;
+  return left <= 0 ? h('span', { class: 'tag red' }, 'Heure limite passée') : left <= 60 ? h('span', { class: 'tag' }, `${left} min avant la limite`) : null;
+}
+function mealHead(m, vs) {
+  const lock = h('button', { class: 'lockbtn' + (m.locked ? ' on' : ''), 'aria-pressed': String(!!m.locked),
+    onclick: () => (dirty ? toast("Enregistre d'abord le repas") : inMeal(m.id, (x) => (x.locked = !m.locked), m.locked ? 'Repas déverrouillé' : 'Repas verrouillé')) },
+  svg(ICONS.lock), m.locked ? 'Verrouillé' : 'Verrouiller');
+  return h('div', { class: 'mhead' },
+    h('div', { class: 'lockrow' }, h('h1', {}, X.mealName(m)), lock),
+    vs.length ? vs.map((v) => h('div', { class: 'svcl' }, vs.length > 1 && h('b', {}, `S${v.svc}`), h('span', {}, svcLine(v, m)), limitTag(v)))
+      : h('p', { class: 'mute' }, 'Non publié'));
+}
+
+// Message au chef d'équipe : relance si la commande manque ou est à refaire.
+function remind(e, m) {
+  const hi = `Bonjour ${e.team.chef.first}, `, when = X.mealName(m).toLowerCase() + (e.both ? ` (service ${e.svc})` : '');
+  if (!e.o) return hi + `il manque la commande de ${e.team.name} pour le repas de ${when}.${e.v.deadline ? ` Merci de la passer avant ${X.hour(e.v.deadline)}` : ' Merci de la passer'} avec le lien de ton équipe.`;
+  if (e.redo) return hi + `la commande de ${e.team.name} pour le repas de ${when} est à refaire : ${e.stale ? 'le restaurant a changé' : 'un plat n’est plus disponible'}.`;
+  return hi;
+}
+function mealTrack(m, vs) {
+  const two = vs.length > 1, all = Rep.entries(S, m), missing = all.filter((e) => !e.o), redo = all.filter((e) => e.redo);
+  const done = all.length - missing.length, people = all.reduce((t, e) => t + (e.o && !e.stale ? e.o.people || 0 : 0), 0);
+  const plats = all.reduce((t, e) => t + X.countDishes(e.lines, e.r), 0), drinks = all.reduce((t, e) => t + X.countExtras(e.lines, e.r), 0);
+  const order = (e) => (!e.o ? 0 : e.redo ? 1 : 2);
+  const rows = [...all].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
+  const out = [
+    h('div', { class: 'card prog' },
+      h('div', { class: 'lockrow' }, h('div', {}, h('span', { class: 'big' }, `${done}`), h('span', { class: 'of' }, ` / ${all.length}`), h('div', { class: 'mute' }, 'équipes ont répondu')),
+        h('div', { class: 'stats' }, h('div', {}, h('b', {}, people), h('span', {}, 'pers.')), h('div', {}, h('b', {}, plats), h('span', {}, 'plats')), drinks > 0 && h('div', {}, h('b', {}, drinks), h('span', {}, 'boiss.')))),
+      h('div', { class: 'meter', role: 'progressbar', 'aria-valuenow': done, 'aria-valuemax': all.length }, h('i', { style: `width:${all.length ? (100 * done) / all.length : 0}%` }))),
+    h('a', { class: 'btn wide', href: wa(inviteText(m)), target: '_blank' }, svg(ICONS.whatsapp), 'Annoncer le repas'),
+  ];
+  for (const v of vs) if (!X.visibleMenu(R(v.restaurantId), v).length) out.push(h('div', { class: 'warn' }, `${two ? `S${v.svc} · ` : ''}${R(v.restaurantId).name} : carte vide ce jour-là, plats saisis à la main sans prix`));
+  if (redo.length) {
+    const list = redo.map((e) => `${e.name} : ${e.stale ? 'le restaurant a changé' : X.problems(e.o, e.v, e.r, e.past).map((l) => `${l.qty} × ${X.label(l, e.r)} (${X.problem(l, e.r, e.v, e.past)})`).join(', ')}`);
+    out.push(h('div', { class: 'warn' }, 'À refaire, non comptés :', list.map((t) => h('div', {}, t))));
+  }
+  if (!all.length) return [...out, empty('Aucune équipe invitée')];
+  out.push(h('div', { class: 'card list' }, rows.map((e) => {
+    const key = `${e.team.id}:${e.svc}`, open = openRow === key;
+    const [t, c] = !e.o ? ['En attente', ''] : e.redo ? ['À refaire', 'red'] : e.o.lines.length ? [`${e.o.people} pers.`, 'green'] : ['Ne mange pas', 'off'];
+    const chef = e.team.chef, ping = chef && X.phoneIntl(chef.phone);
+    return h('div', { class: 'trow' + (open ? ' open' : '') }, h('div', { class: 'ttop' },
+      h('button', { class: 'thead', 'aria-expanded': String(open), onclick: () => { openRow = open ? null : key; render(); } },
+        h('span', { class: 'sum' }, h('b', {}, e.team.name), two && h('span', {}, `Service ${e.svc}`)), h('span', { class: 'tag ' + c }, t)),
+      ping && h('a', { class: 'btn ib ' + (!e.o || e.redo ? 'wa' : ''), href: `https://wa.me/${ping}?text=` + encodeURIComponent(remind(e, m)), target: '_blank', 'aria-label': 'WhatsApp à ' + chef.first, title: 'WhatsApp à ' + chef.first }, svg(ICONS.whatsapp))),
+      open && h('div', { class: 'tdet' },
+        e.o?.lines.length > 0 && (e.stale ? h('p', { class: 'mute' }, 'Commande pour un autre restaurant') : h('ul', {}, e.o.lines.map((l) => h('li', {}, h('b', {}, l.qty + ' × '), X.label(l, e.r))))),
+        e.o?.note && h('p', { class: 'note' }, '💬 Remarque : ' + e.o.note),
+        !e.o && h('p', { class: 'mute' }, 'Pas encore de commande.'),
+        h('a', { class: 'btn wide', href: `/e?repas=${m.id}:${e.svc}#admin=${e.team.id}` }, e.o ? 'Modifier sa commande' : 'Commander à sa place')));
+  })));
+  return out;
+}
+
+function mealOrder(m, vs) {
+  const two = vs.length > 1, all = Rep.entries(S, m), missing = all.filter((e) => !e.o), redo = all.filter((e) => e.redo);
+  if (!all.some((e) => e.lines.length)) return empty('Aucune commande');
+  const warnSend = (e) => { if ((missing.length || redo.length) && !confirm('Il manque des réponses ou des choix à refaire. Envoyer quand même ?')) e.preventDefault(); };
+  const u = Rep.unpriced(S, m);
+  return [
+    (missing.length > 0 || redo.length > 0) && h('div', { class: 'warn' }, [missing.length && `${plural(missing.length, 'équipe')} sans réponse`, redo.length && `${redo.length} choix à refaire`].filter(Boolean).join(' · ')),
+    vs.map((v) => {
+      const t = Rep.restoText(S, m, v.svc), r = R(v.restaurantId), time = (v.mode && v.pickup) || v.time, su = Rep.svcUnpriced(S, m, v.svc);
+      return h('div', { class: 'card' },
+        h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, (two ? `Service ${v.svc} · ` : '') + r.name), h('span', {}, [modeName(v), time && X.hour(time)].filter(Boolean).join(' · '))),
+          t && h('span', { class: 'total' }, X.euro(Rep.svcTotal(S, m, v.svc) / 100))),
+        t ? [su > 0 && h('p', { class: 'mute' }, Rep.noPrice(su)),
+          h('details', { class: 'txt' }, h('summary', {}, 'Voir le message'), h('pre', {}, t.replaceAll('*', ''))),
+          h('div', { class: 'acts2' }, h('button', { onclick: () => copy(t) }, svg(I.copy), 'Copier'), h('a', { class: 'btn wa', href: wa(t), target: '_blank', onclick: warnSend }, svg(ICONS.whatsapp), 'Envoyer'))]
+          : h('p', { class: 'mute' }, 'Aucune commande pour ce service.'));
+    }),
+    h('div', { class: 'card' }, two && h('div', { class: 'lockrow' }, h('b', {}, 'Total du repas'), h('span', { class: 'total' }, X.euro(Rep.mealTotal(S, m) / 100))), two && u > 0 && h('p', { class: 'mute' }, Rep.noPrice(u)),
+      h('details', { class: 'txt' }, h('summary', {}, 'Détail par équipe'), h('pre', {}, Rep.detailText(S, m)),
+        h('button', { class: 'wide', onclick: () => copy(Rep.detailText(S, m)) }, svg(I.copy), 'Copier le détail'))),
+  ];
+}
+
+function mealSettings(m) {
+  let teams = null;
+  const redraw = () => teams?.draw();
+  // Les cartes des services gardent leur saisie quand on en ajoute ou retire un : seul le dernier peut être retiré.
+  const list = m.services.map((sv) => serviceFields(sv, m, redraw)), cards = m.services.map((sv, i) => null), box = h('div', {});
+  teams = teamPicker(m, () => list);
+  const drawSvcs = () => {
+    list.forEach((s, i) => { if (!cards[i]) cards[i] = serviceCard(i + 1, s, m, i ? !m.services[i] : !m.services[0].restaurantId); });
+    cards.length = list.length;
+    const last = list.length - 1;
+    box.replaceChildren(...cards.map((c, i) => { c.querySelector('.rm')?.remove(); if (i && i === last) c.append(h('button', { type: 'button', class: 'link danger rm', onclick: () => { list.pop(); markDirty(); drawSvcs(); redraw(); } }, `Retirer le service ${i + 1}`)); return c; }),
+      list.length < X.MAX_SVC && h('button', { type: 'button', class: 'dashed', onclick: () => { list.push(serviceFields(list.at(-1).read(), m, redraw)); markDirty(); drawSvcs(); redraw(); } }, svg(I.plus), `Ajouter un service ${list.length + 1}`));
+  };
+  drawSvcs();
+  const submit = async (e) => {
+    e.preventDefault();
+    const services = list.map((s) => s.read()), tv = teams.value(), next = { ...m, ...tv, services };
+    // Commandes déjà passées qui ne seront plus comptées, ou à refaire dans un autre restaurant.
+    const lost = [], moved = [];
+    for (const t of S.services) for (const n of X.svcsOf(m, t.id)) {
+      const o = S.orders[X.orderId(m.id, t.id, n)];
+      if (!o?.lines.length || X.isStale(o, X.svcView(m, n))) continue;
+      if (!X.svcsOf(next, t.id).includes(n)) lost.push(`${t.name} (service ${n})`);
+      else if (o.restaurantId !== services[n - 1].restaurantId) moved.push(t.name);
+    }
+    if (lost.length && !confirm(`Ces commandes ne seront plus comptées : ${lost.join(', ')}. Continuer ?`)) return;
+    if (moved.length && !confirm(`${moved.length} équipe(s) ont déjà commandé dans un autre restaurant et devront refaire leur choix. Continuer ?`)) return;
+    const idle = services.map((_, i) => i + 1).filter((n) => n > 1 && !tv.teams.some((t) => X.svcsOf(next, t).includes(n)));
+    if (idle.length && !confirm(`Aucune équipe au service ${idle.join(', ')}. Enregistrer quand même ?`)) return;
+    document.activeElement?.blur();
+    const shown = services.some((s) => s.restaurantId);
+    await inMeal(m.id, (x) => Object.assign(x, tv, { services }), !shown ? 'Repas masqué' : tv.teams.length ? 'Repas publié' : 'Enregistré, mais aucune équipe cochée');
+  };
+  return h('form', { onsubmit: submit }, box, teams.el,
+    h('button', { class: 'go savebar' }, 'Enregistrer le repas'));
+}
+
+function viewMeals() {
+  const m = M(), vs = Rep.views(S, m);
+  if (!sub) sub = vs.length ? 'suivi' : 'reglages';
+  const all = vs.length ? Rep.entries(S, m) : [], done = all.filter((e) => e.o).length;
+  const body = sub === 'reglages' ? mealSettings(m)
+    : !vs.length ? empty('Aucun restaurant', null, h('button', { class: 'go', onclick: () => { sub = 'reglages'; render(); } }, 'Régler ce repas'))
+      : sub === 'commande' ? mealOrder(m, vs) : mealTrack(m, vs);
+  return [mealPicker(), mealHead(m, vs),
+    seg([['suivi', vs.length ? `Suivi ${done}/${all.length}` : 'Suivi'], ['commande', 'Commande'], ['reglages', 'Réglages']], sub, (v) => { if (!leave()) return; sub = v; render(); }), body];
+}
+
+// ---------- Onglet Restaurants ----------
+function parseMenu(t) {
+  const secs = []; let cur = null;
+  for (let line of t.split('\n').map((x) => x.trim()).filter(Boolean)) {
+    if (/^#|:$/.test(line)) { secs.push((cur = { id: uid(), name: line.replace(/^#+\s*|\s*:$/g, ''), days: null, items: [] })); continue; }
+    if (!cur) secs.push((cur = { id: uid(), name: 'Plats', days: null, items: [] }));
+    line = line.replace(/^[•*-]\s*/, '');
+    const p = line.match(/^(.*?\D)[\s\-–—:.…]+(\d{1,3}(?:[.,]\d{1,2})?)\s*€?$/);
+    const name = (p ? p[1] : line).replace(/[\s\-–—:.…]+$/, '').slice(0, 120);
+    if (name) cur.items.push({ id: uid(), name, desc: '', price: p ? num(p[2]) : 0, groups: [], out: false });
+  }
+  return secs.filter((s) => s.items.length);
+}
+const addTo = (x, cat, items) => { const e = x.sections.find((y) => y.name.toLowerCase() === cat.toLowerCase()); e ? e.items.push(...items) : x.sections.push({ id: uid(), name: cat, days: null, items }); };
+function pasteMenu(r) {
+  dialog('Ajouter plusieurs plats', (close) => {
+    const ta = h('textarea', { rows: 9, placeholder: 'Plats :\nEntrecôte frites - 19\nSaumon grillé - 21\nDesserts :\nTiramisu - 8' }), info = h('p', { class: 'mute' }, 'Un plat par ligne, le prix à la fin. Une ligne finissant par « : » crée une rubrique.');
+    ta.oninput = () => { const s = parseMenu(ta.value); info.textContent = `${s.reduce((t, x) => t + x.items.length, 0)} plat(s) dans ${s.length} rubrique(s)`; };
+    return [info, ta, h('button', { class: 'go wide', onclick: async () => {
+      const s = parseMenu(ta.value); if (!s.length) return toast('Colle au moins un plat');
+      if (await inRest(r.id, (x) => s.forEach((n) => addTo(x, n.name, n.items)), 'Plats ajoutés')) close();
+    } }, 'Ajouter')];
+  });
+}
+function addItem(r) {
+  dialog('Ajouter un article', (close) => {
+    const c = h('input', { list: 'cats', value: r.sections[0]?.name || 'Plats' }), n = h('input', {}), p = h('input', { inputmode: 'decimal', placeholder: 'Ex. 7,50' });
+    return [h('label', {}, 'Catégorie', c, h('datalist', { id: 'cats' }, r.sections.map((s) => h('option', { value: s.name })))), h('label', {}, "Nom de l'article", n), h('label', {}, 'Prix (€)', p),
+      h('button', { class: 'go wide', onclick: async () => {
+        if (!n.value.trim() || !c.value.trim()) return toast('Indique une catégorie et un nom');
+        if (await inRest(r.id, (x) => addTo(x, c.value.trim(), [{ id: uid(), name: n.value.trim(), desc: '', price: num(p.value), groups: [], out: false }]), 'Article ajouté')) close();
+      } }, 'Ajouter')];
+  });
+}
+function editItem(r, item) {
+  dialog("Modifier l'article", (close) => {
+    const n = h('input', { value: item.name }), d = h('input', { value: item.desc }), p = h('input', { value: item.price ? String(item.price).replace('.', ',') : '', inputmode: 'decimal' });
+    const each = (x, fn) => x.sections.forEach((s) => { const i = s.items.findIndex((y) => y.id === item.id); if (i >= 0) fn(s.items, i); });
+    return [h('label', {}, 'Nom', n), h('label', {}, 'Description', d), h('label', {}, 'Prix (€)', p),
+      h('button', { class: 'go wide', onclick: async () => { if (!n.value.trim()) return toast('Indique un nom'); if (await inRest(r.id, (x) => each(x, (a, i) => Object.assign(a[i], { name: n.value.trim(), desc: d.value.trim(), price: num(p.value) })))) close(); } }, 'Enregistrer'),
+      h('button', { class: 'wide', onclick: async () => { if (await inRest(r.id, (x) => each(x, (a, i) => (a[i].hidden = !item.hidden)), item.hidden ? 'Article affiché' : 'Article masqué')) close(); } }, item.hidden ? 'Afficher aux équipes' : 'Masquer aux équipes'),
+      h('button', { class: 'wide danger', onclick: async () => { if (confirm(`Supprimer « ${item.name} » ?`) && await inRest(r.id, (x) => { each(x, (a, i) => a.splice(i, 1)); x.sections = x.sections.filter((s) => s.items.length); }, 'Article supprimé')) close(); } }, 'Supprimer')];
+  });
+}
+async function importCsv(r, file) {
+  if (!file) return;
+  const bytes = await file.arrayBuffer();
+  let text; // Excel enregistre parfois en ANSI plutôt qu'en UTF-8
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
+  const res = Rep.importCatalog(structuredClone(r), text, uid);
+  if (!res.count) return toast('Aucun article lisible : il faut « catégorie;article;prix »');
+  if (!confirm(`${res.count} articles à importer dans ${r.name}.\n${res.hidden} articles actuels absents du fichier seront masqués.${res.bad.length ? `\n${res.bad.length} lignes illisibles ignorées :\n${res.bad.slice(0, 5).join('\n')}` : ''}\n\nContinuer ?`)) return;
+  await inRest(r.id, (x) => Rep.importCatalog(x, text, uid), `${res.count} articles importés`);
+}
+async function upload(r, file) {
+  if (!file) return;
+  toast('Envoi en cours…');
+  try {
+    let blob = file;
+    if (file.type !== 'application/pdf') {
+      const img = await createImageBitmap(file).catch(() => { throw new Error('Photo illisible : essaie une capture d’écran'); });
+      const k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = h('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8));
+    }
+    const p = await api('admin/photo', { method: 'POST', raw: blob, headers: { 'content-type': blob.type } });
+    await inRest(r.id, (x) => x.photos.push(p), 'Carte ajoutée');
+  } catch (e) { toast(e.message); }
+}
+const itemsOf = (r) => r.sections.flatMap((s) => s.items);
+function newRest() {
+  dialog('Nouveau restaurant', (close) => {
+    const n = h('input', {}), a = h('input', { placeholder: 'Ex. 99 avenue des Ternes, 75017 Paris' });
+    return [h('label', {}, 'Nom du restaurant', n), h('label', {}, 'Adresse du restaurant', a), h('button', { class: 'go wide', onclick: async () => {
+      if (!n.value.trim()) return toast('Indique un nom');
+      const id = uid();
+      if (await change((c) => c.restaurants.push({ id, name: n.value.trim(), address: a.value.trim(), phone: '', photos: [], groups: [], sections: [] }), 'Restaurant créé')) { restId = id; restSub = 'infos'; close(); render(); }
+    } }, 'Créer')];
+  });
+}
+function restList() {
+  return [h('div', { class: 'lockrow title' }, h('h1', {}, 'Restaurants'), h('button', { class: 'go small', onclick: newRest }, svg(I.plus), 'Nouveau')),
+    S.restaurants.length ? h('div', { class: 'card list' }, S.restaurants.map((x) => {
+      const items = itemsOf(x).filter((i) => !i.hidden), out = items.filter((i) => i.out).length;
+      const used = S.meals.filter((m) => m.services.some((s) => s.restaurantId === x.id)).length;
+      return h('button', { class: 'rrow', onclick: () => { restId = x.id; restSub = 'carte'; q = ''; render(); scrollTo(0, 0); } },
+        h('span', { class: 'sum' }, h('b', {}, x.name), h('span', {}, x.address || '⚠️ Adresse à compléter'),
+          h('span', { class: 'chipsline' }, h('i', {}, plural(items.length, 'plat')), out > 0 && h('i', { class: 'red' }, `${out} indispo.`), used > 0 && h('i', {}, used + ' repas'))),
+        h('span', { class: 'chev', 'aria-hidden': 'true' }));
+    })) : empty('Aucun restaurant')];
+}
+function restMenu(r) {
+  const search = h('input', { type: 'search', value: q, placeholder: 'Chercher un plat', 'aria-label': 'Chercher un plat',
+    oninput: (e) => { e.stopPropagation(); q = e.target.value; const pos = e.target.selectionStart; render(); const s = root.querySelector('.search input'); s?.focus(); s?.setSelectionRange(pos, pos); } });
+  const k = q.trim().toLowerCase(), match = (i) => !k || i.name.toLowerCase().includes(k);
+  const rupture = (i) => sw(!i.out, (on) => inRest(r.id, (x) => (X.findItem(x, i.id).out = !on), null), (i.out ? 'Rendre disponible ' : 'Rendre indisponible ') + i.name);
+  const secs = r.sections.map((s) => ({ s, items: s.items.filter(match) })).filter((x) => x.items.length);
+  const groups = r.groups.map((g) => ({ g, choices: g.choices.filter((c) => !c.none && (!k || c.name.toLowerCase().includes(k))) })).filter((x) => x.choices.length);
+  const fold = (id, title, meta, kids) => h('details', { class: 'card fold', open: !!k || openSecs.has(id), ontoggle: (e) => (e.target.open ? openSecs.add(id) : openSecs.delete(id)) },
+    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, title), h('span', {}, meta))), kids);
+  return [
+    h('div', { class: 'search' }, svg(I.search), search),
+    h('div', { class: 'acts2' }, h('button', { class: 'go', onclick: () => addItem(r) }, svg(I.plus), 'Article'), h('button', { onclick: () => pasteMenu(r) }, 'Coller une liste')),
+    !secs.length && !groups.length && empty(k ? 'Aucun plat trouvé' : 'Carte vide'),
+    secs.map(({ s, items }) => {
+      const out = s.items.filter((i) => i.out && !i.hidden).length;
+      return fold(s.id, s.name + (s.slot ? ` (${s.slot})` : s.days ? ' (jour précis)' : ''), [plural(s.items.length, 'article'), s.extra && 'boissons', out && `${out} indispo.`].filter(Boolean).join(' · '),
+        [!k && h('div', { class: 'kind' }, [[false, '🍽️ Plats'], [true, '🥤 Boissons']].map(([v, t]) => h('button', { class: 'slotbtn', 'aria-pressed': String(!!s.extra === v),
+          onclick: () => !!s.extra !== v && inRest(r.id, (x) => { const y = x.sections.find((z) => z.id === s.id); y.extra = v; }, null) }, t))),
+        items.map((i) => h('div', { class: 'item' + (i.hidden ? ' off' : '') },
+          h('button', { class: 'nm', 'aria-label': 'Modifier ' + i.name, onclick: () => editItem(r, i) }, h('span', {}, i.name), h('span', { class: 'mute' }, [i.price ? X.euro(i.price) : 'Sans prix', i.hidden && 'masqué', i.out && 'indisponible'].filter(Boolean).join(' · '))),
+          rupture(i)))]);
+    }),
+    groups.map(({ g, choices }) => fold('g' + g.id, 'Options : ' + g.name, plural(choices.length, 'choix'),
+      choices.map((c) => h('div', { class: 'item' }, h('span', { class: 'nm' }, h('span', {}, c.name), c.out && h('span', { class: 'mute' }, 'indisponible')),
+        sw(!c.out, (on) => inRest(r.id, (x) => (x.groups.find((y) => y.id === g.id).choices.find((y) => y.name === c.name).out = !on), null), c.name))))),
+  ];
+}
+function restInfo(r) {
+  const n = h('input', { value: r.name }), a = h('input', { value: r.address, placeholder: 'Ex. 99 avenue des Ternes, 75017 Paris' }), file = h('input', { type: 'file', accept: 'image/*,application/pdf', oninput: (e) => e.stopPropagation(), onchange: (e) => upload(r, e.target.files[0]) });
+  const csv = h('input', { type: 'file', accept: '.csv,text/csv', oninput: (e) => e.stopPropagation(), onchange: (e) => importCsv(r, e.target.files[0]) });
+  return [
+    h('form', { class: 'card', onsubmit: (e) => { e.preventDefault(); document.activeElement?.blur(); n.value.trim() ? inRest(r.id, (x) => Object.assign(x, { name: n.value.trim(), address: a.value.trim() })) : toast('Indique un nom'); } },
+      h('label', {}, 'Nom du restaurant', n), h('label', {}, 'Adresse', a),
+      r.address && h('a', { class: 'btn wide', href: X.mapsUrl(r.name, r.address), target: '_blank', rel: 'noopener' }, svg(I.pin), 'Vérifier sur Google Maps'),
+      h('button', { class: 'go savebar' }, 'Enregistrer')),
+    h('div', { class: 'card' }, h('h3', {}, 'Photo ou PDF de la carte'),
+      h('div', { class: 'thumbs' }, r.photos.map((p) => h('div', { class: 'thumb' }, h('a', { href: '/api/photo/' + p.id, target: '_blank' }, p.type === 'application/pdf' ? h('span', { class: 'pdf' }, 'PDF') : h('img', { src: '/api/photo/' + p.id, alt: 'Carte' })),
+        h('button', { class: 'link danger', onclick: () => inRest(r.id, (x) => (x.photos = x.photos.filter((y) => y.id !== p.id)), 'Retirée') }, 'Retirer')))),
+      h('label', { class: 'btn wide file' }, svg(I.plus), 'Ajouter une photo ou un PDF', file)),
+    h('div', { class: 'card' }, h('h3', {}, 'Importer un catalogue (CSV)'), h('p', { class: 'mute' }, 'catégorie;article;prix'),
+      h('label', { class: 'btn wide file' }, 'Choisir un fichier CSV', csv)),
+    h('button', { class: 'wide danger', onclick: () => S.meals.some((m) => m.services.some((s) => s.restaurantId === r.id)) ? toast('Ce restaurant est prévu pour un repas : change-le d’abord') : confirm(`Supprimer « ${r.name} » ?`) && change((c) => (c.restaurants = c.restaurants.filter((x) => x.id !== r.id)), 'Supprimé') }, 'Supprimer le restaurant')];
+}
+function viewRest() {
+  const r = R(restId);
+  if (!r) return restList();
+  return [h('div', { class: 'crumb' }, h('button', { class: 'link', onclick: () => { if (!leave()) return; restId = null; render(); scrollTo(0, 0); } }, svg(I.back), 'Restaurants')),
+    h('h1', {}, r.name), r.address ? h('p', { class: 'mute' }, r.address) : h('p', { class: 'warntext' }, '⚠️ Adresse à compléter dans Infos'),
+    seg([['carte', `Carte · ${itemsOf(r).filter((i) => !i.hidden).length}`], ['infos', 'Infos']], restSub, (v) => { if (!leave()) return; restSub = v; render(); }),
+    restSub === 'infos' ? restInfo(r) : restMenu(r)];
+}
+
+// ---------- Onglet Équipes ----------
+// QR code habillé : modules arrondis, repères aux couleurs Arkane, couverts au centre.
+// Correction maximale (H) : le badge central masque des modules sans gêner la lecture.
+function qrSvg(text) {
+  const code = generate(text, { minCorrectionLevel: correction.H }), n = code.size, q = 1, ink = brandInk();
+  const c = Math.ceil(n * 0.22) | 1, c0 = (n - c) / 2; // zone centrale réservée au badge
+  const finder = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (!code.get(x, y) || finder(x, y) || (x >= c0 - 0.5 && x < c0 + c && y >= c0 - 0.5 && y < c0 + c)) continue;
+    d += `M${x + q + 0.27} ${y + q + 0.05}h.46a.22 .22 0 0 1 .22 .22v.46a.22 .22 0 0 1-.22 .22h-.46a.22 .22 0 0 1-.22-.22v-.46a.22 .22 0 0 1 .22-.22z`; // arrondi limité : au-delà, certains lecteurs échouent
+  }
+  const eye = (x, y) => `<rect x="${x + q + 0.5}" y="${y + q + 0.5}" width="6" height="6" rx="1.9" fill="none" stroke="${ink}" stroke-width="1"/><rect x="${x + q + 2}" y="${y + q + 2}" width="3" height="3" rx=".9" fill="${ink}"/>`;
+  const m = n / 2 + q, r = c / 2 + 0.2, s = (c * 0.62) / 24;
+  const t = document.createElement('template');
+  t.innerHTML = `<svg viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" role="img" aria-label="QR code"><path fill="#0b1030" d="${d}"/>${eye(0, 0)}${eye(n - 7, 0)}${eye(0, n - 7)}`
+    + `<rect x="${m - r}" y="${m - r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.32}" fill="${ink}"/>`
+    + `<path fill="#fff" transform="translate(${m - 12 * s} ${m - 12 * s}) scale(${s})" d="M7 2h1.6v6.2h1V2h1.6v6.2h1V2h1.6v7.4a3 3 0 0 1-2.4 2.9V22H9.6v-9.7A3 3 0 0 1 7 9.4V2Zm10.5 0c1.4 0 2.5 2.4 2.5 6v5h-2.2v9H16V2.3c.5-.2 1-.3 1.5-.3Z"/></svg>`;
+  return t.content.firstChild;
+}
+function showQr(t) {
+  let lock = null, open = true;
+  const wake = async () => { try { if (open && !document.hidden) lock = await navigator.wakeLock?.request('screen'); if (!open) lock?.release(); } catch {} };
+  const d = h('dialog', { class: 'qr', onclick: () => d.close(), onclose: () => { open = false; document.removeEventListener('visibilitychange', wake); try { lock?.release()?.catch(() => {}); } catch {} d.remove(); } },
+    h('header', {}, logo()),
+    h('div', { class: 'qcard' }, h('div', { class: 'code' }, qrSvg(linkOf(t))),
+      h('div', { class: 'qname' }, h('span', {}, 'Équipe'), h('b', {}, t.name), S.event.name && h('small', {}, S.event.name))),
+    h('p', { class: 'scan' }, '📷 Scanne pour commander les repas'),
+    h('button', { class: 'qclose', 'aria-label': 'Fermer', title: 'Fermer' }, svg(I.close)));
+  document.body.append(d); d.showModal();
+  document.addEventListener('visibilitychange', wake); wake();
+}
+// Prénom, nom, téléphone du chef d'équipe : saisis par lui à sa première visite, corrigeables ici.
+function chefFields(c = {}) {
+  const [code, num] = X.phoneSplit(c.phone);
+  const f = { first: h('input', { value: c.first || '', maxlength: 40, autocomplete: 'off' }), last: h('input', { value: c.last || '', maxlength: 40, autocomplete: 'off' }),
+    cc: h('select', { 'aria-label': 'Indicatif' }, X.COUNTRIES.map(([k, fl]) => h('option', { value: k, selected: k === code }, `${fl} +${k}`))), tel: h('input', { type: 'tel', value: num, 'aria-label': 'Numéro' }) };
+  return { el: [h('div', { class: 'two' }, h('label', {}, 'Prénom', f.first), h('label', {}, 'Nom', f.last)), h('label', {}, 'Téléphone', h('div', { class: 'tel' }, f.cc, f.tel))],
+    read: () => ({ first: f.first.value.trim(), last: f.last.value.trim(), phone: X.phoneJoin(f.cc.value, f.tel.value) }) };
+}
+function teamMenu(s) {
+  dialog(s.name, (close) => {
+    const c = chefFields(s.chef || {});
+    return [h('div', { class: 'url' }, linkOf(s)),
+    h('h3', { style: 'margin-top:16px' }, "Chef d'équipe"), c.el,
+    h('button', { class: 'go wide', onclick: () => {
+      const v = c.read();
+      if (!v.first || !v.last || !v.phone) return toast('Prénom, nom et téléphone requis');
+      close(); change((x) => (x.services.find((y) => y.id === s.id).chef = v), 'Chef enregistré');
+    } }, 'Enregistrer le chef'),
+    s.chef && h('button', { class: 'wide', onclick: () => { if (confirm('Effacer le chef ? Il sera redemandé à la prochaine ouverture du lien.')) { close(); change((x) => (x.services.find((y) => y.id === s.id).chef = null), 'Chef effacé'); } } }, 'Effacer le chef'),
+    h('hr'),
+    h('button', { class: 'wide', onclick: () => { const v = prompt("Nom de l'équipe", s.name)?.trim(); if (v) { close(); change((c) => (c.services.find((x) => x.id === s.id).name = v), 'Équipe renommée'); } } }, 'Renommer'),
+    h('button', { class: 'wide', onclick: () => { if (confirm(`Créer un nouveau lien pour ${s.name} ? L'ancien lien et son QR code ne marcheront plus.`)) { close(); run(() => api(`admin/team/${s.id}/token`, { method: 'POST' }), 'Nouveau lien créé'); } } }, 'Créer un nouveau lien'),
+    h('button', { class: 'wide danger', onclick: () => { if (confirm(`Supprimer « ${s.name} » ? Son lien ne marchera plus et ses commandes ne seront plus comptées.`)) { close(); change((c) => (c.services = c.services.filter((x) => x.id !== s.id)), 'Équipe supprimée'); } } }, "Supprimer l'équipe")];
+  });
+}
+// Glisser-déposer d'une équipe par sa poignée : l'ordre sert partout (suivi, messages, exports).
+function dragTeam(e) {
+  if (busy || e.button > 0) return;
+  e.preventDefault();
+  const row = e.currentTarget.closest('.team2'), list = row.parentNode, grip = e.currentTarget;
+  const before = [...list.children].map((x) => x.dataset.id);
+  let y0 = e.clientY;
+  grip.setPointerCapture(e.pointerId);
+  row.classList.add('dragging');
+  const move = (ev) => {
+    let dy = ev.clientY - y0;
+    const prev = row.previousElementSibling, next = row.nextElementSibling;
+    if (prev && dy < -prev.offsetHeight / 2) { list.insertBefore(row, prev); y0 -= prev.offsetHeight; dy += prev.offsetHeight; }
+    else if (next && dy > next.offsetHeight / 2) { list.insertBefore(next, row); y0 += next.offsetHeight; dy -= next.offsetHeight; }
+    row.style.transform = `translateY(${dy}px)`;
+  };
+  const end = () => {
+    grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
+    row.classList.remove('dragging'); row.style.transform = '';
+    const after = [...list.children].map((x) => x.dataset.id);
+    if (after.join() !== before.join()) change((c) => c.services.sort((a, b) => after.indexOf(a.id) - after.indexOf(b.id)), null);
+  };
+  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+}
+function viewTeams() {
+  const n = h('input', { placeholder: 'Nom de la nouvelle équipe', 'aria-label': "Nom de l'équipe", oninput: (e) => e.stopPropagation() });
+  return [h('div', { class: 'lockrow title' }, h('h1', {}, 'Équipes'), h('span', { class: 'mute' }, plural(S.services.length, 'équipe'))),
+    h('form', { class: 'addrow', onsubmit: async (e) => {
+      e.preventDefault();
+      const v = n.value.trim(); if (!v) return;
+      n.blur();
+      await change((c) => c.services.push({ id: uid(), name: v }), 'Équipe créée');
+    } }, n, h('button', { class: 'go', 'aria-label': 'Ajouter' }, svg(I.plus))),
+    S.services.length ? h('div', { class: 'card list' }, S.services.map((s) => h('div', { class: 'team2', 'data-id': s.id },
+      S.services.length > 1 && h('span', { class: 'grip', title: 'Glisser pour changer l’ordre', 'aria-hidden': 'true', onpointerdown: dragTeam }, svg(I.grip)),
+      h('div', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.first} ${s.chef.last}` : 'Chef inconnu')),
+      s.chef && X.phoneIntl(s.chef.phone) && h('a', { class: 'btn ib', href: 'https://wa.me/' + X.phoneIntl(s.chef.phone), target: '_blank', 'aria-label': 'WhatsApp à ' + s.chef.first, title: 'WhatsApp' }, svg(ICONS.whatsapp)),
+      ibtn(I.copy, 'Copier le lien de ' + s.name, () => copy(linkOf(s))),
+      ibtn(I.qr, 'QR code de ' + s.name, () => showQr(s)),
+      ibtn(I.more, 'Autres actions pour ' + s.name, () => teamMenu(s))))) : empty('Aucune équipe')];
+}
+
+// ---------- Onglet Exports ----------
+const slug = () => (S.event.name || 'evenement').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 40);
+// Bilan : page autonome ouverte dans un nouvel onglet (imprimable en PDF), créée dans le geste de l'utilisateur.
+function openBilan() {
+  const url = URL.createObjectURL(new Blob([Bil.bilanHtml(S, S.archives || [])], { type: 'text/html;charset=utf-8' }));
+  if (!window.open(url, '_blank')) location.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+}
+function viewExports() {
+  const days = [...new Set(S.meals.map((m) => m.date))].sort();
+  if (!days.includes(day)) day = days.includes(today()) ? today() : days[0];
+  const t = Rep.debrief(S, day);
+  return [h('h1', {}, 'Exports'),
+    h('div', { class: 'picker' }, h('div', { class: 'chips' }, days.map((d) => h('button', { class: 'chip', 'aria-pressed': String(d === day), onclick: () => { day = d; render(); } }, X.dayName(d).replace(/ \d.*/, '') + ' ' + +d.slice(8))))),
+    h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, 'Debrief du jour'), h('span', {}, X.dayName(day))), h('button', { class: 'go small', onclick: () => copy(t) }, svg(I.copy), 'Copier')),
+      h('pre', { id: 'debrief', class: 'txtbox' }, t)),
+    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, 'Bilan de l’événement'), h('span', {}, 'Chiffres clés, équipes, jours, restaurants : à imprimer ou enregistrer en PDF')),
+      h('button', { class: 'go wide', onclick: openBilan }, svg(I.export), 'Voir le bilan')),
+    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, 'Export final'), h('span', {}, 'Personnes et coût par équipe et par repas, totaux et moyenne par personne')),
+      h('button', { class: 'go wide', onclick: () => download(`repas-recap-${slug()}.csv`, Bil.recapCsv(S)) }, svg(I.export), 'Récap par équipe (CSV)'),
+      h('button', { class: 'wide', onclick: () => download(`repas-detail-plats-${slug()}.csv`, Rep.fullCsv(S)) }, svg(I.export), 'Détail des plats (CSV)'),
+      h('p', { class: 'mute hint' }, 'Le détail des plats sert à vérifier les factures des restaurants.'))];
+}
+
+// ---------- Onglet Réglages ----------
+// Jours de l'événement : chaque jour a un midi et/ou un soir. Un créneau retiré emporte ses commandes des exports.
+function daysCard() {
+  const days = [...new Set(S.meals.map((m) => m.date))].sort();
+  const full = (d) => `${X.dayName(d)} ${d.slice(0, 4)}`;
+  const ready = () => !dirty || (toast("Enregistre d'abord les réglages"), false);
+  const blank = (d, slot) => ({ id: `${d}-${slot}`, date: d, slot, locked: false, teams: S.services.map((s) => s.id), assign: {}, services: [{ restaurantId: '', mode: '', pickup: '', time: '', deadline: '', info: '' }] });
+  const has = (d, slot) => S.meals.some((m) => m.id === `${d}-${slot}`);
+  const toggle = (d, slot) => {
+    if (!ready()) return;
+    const id = `${d}-${slot}`;
+    if (!has(d, slot)) return change((c) => { c.meals.push(blank(d, slot)); c.meals.sort((x, y) => (x.id < y.id ? -1 : 1)); }, null);
+    if (S.meals.length < 2) return toast('Garde au moins un repas');
+    const n = Object.entries(S.orders).filter(([k, o]) => X.parseOrderId(k).mealId === id && o.lines.length).length;
+    const m = S.meals.find((x) => x.id === id), set = m.services.some((s) => s.restaurantId);
+    if ((n || set) && !confirm(`Retirer ${full(d).toLowerCase()} ${slot} ?${n ? `\n\n⚠️ ${plural(n, 'commande')} déjà passée${n > 1 ? 's' : ''} : elle${n > 1 ? 's' : ''} ne compter${n > 1 ? 'ont' : 'a'} plus dans les exports.` : ''}`)) return;
+    change((c) => (c.meals = c.meals.filter((x) => x.id !== id)), null);
+  };
+  const date = h('input', { type: 'date', required: true, 'aria-label': 'Jour à ajouter', oninput: (e) => e.stopPropagation() });
+  const pick = { midi: true, soir: false };
+  const pb = (slot) => h('button', { type: 'button', class: 'slotbtn', 'aria-pressed': String(pick[slot]), onclick: (e) => { pick[slot] = !pick[slot]; e.currentTarget.setAttribute('aria-pressed', String(pick[slot])); } }, cap(slot));
+  const add = (e) => {
+    e.preventDefault();
+    const d = date.value, slots = ['midi', 'soir'].filter((x) => pick[x]);
+    if (!d || !ready()) return;
+    if (!slots.length) return toast('Choisis midi et/ou soir');
+    if (days.includes(d)) return toast('Ce jour existe déjà');
+    date.blur();
+    change((c) => { c.meals.push(...slots.map((slot) => blank(d, slot))); c.meals.sort((x, y) => (x.id < y.id ? -1 : 1)); }, 'Jour ajouté');
+  };
+  return h('details', { class: 'card fold', open: openSecs.has('days'), ontoggle: (e) => (e.target.open ? openSecs.add('days') : openSecs.delete('days')) },
+    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, 'Jours'), h('span', {}, `${plural(days.length, 'jour')} · ${S.meals.length} repas`))),
+    days.map((d) => h('div', { class: 'item' }, h('span', { class: 'nm' }, X.dayName(d)),
+      ['midi', 'soir'].map((slot) => h('button', { class: 'slotbtn', 'aria-pressed': String(has(d, slot)), 'aria-label': `${cap(slot)} du ${full(d)}`, onclick: () => toggle(d, slot) }, cap(slot))))),
+    h('form', { class: 'addrow', onsubmit: add }, date, pb('midi'), pb('soir'), h('button', { class: 'go', 'aria-label': 'Ajouter ce jour' }, svg(I.plus))));
+}
+function viewSettings() {
+  const f = {}, field = (k, text, v, p = {}) => h('label', {}, text, (f[k] = h('input', { value: v, ...p })));
+  const form = h('form', { onsubmit: (e) => {
+    e.preventDefault();
+    if (!f.cfirst.value.trim() || !f.clast.value.trim()) return toast('Indique le prénom et le nom du contact');
+    if (!X.phoneIntl(f.phone.value)) return toast('Numéro de téléphone illisible');
+    document.activeElement?.blur();
+    change((c) => { c.event = { prod: f.prod.value.trim() || 'Arkane Média', logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, role: f.crole.value, phone: f.phone.value }; });
+  } },
+  productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, 'Événement'), field('name', "Nom de l'événement", S.event.name), field('dates', 'Dates affichées', S.event.dates),
+    field('place', 'Lieu', S.event.place), field('address', 'Adresse du lieu (livraisons)', S.event.address)),
+  h('div', { class: 'card' }, h('h3', {}, 'Contact pour les équipes'), h('p', { class: 'mute' }, 'La personne qui organise les repas sur cet événement : toi, ou le régisseur que tu missionnes. Son nom figure aussi dans les mentions légales.'),
+    h('div', { class: 'two' }, field('cfirst', 'Prénom', S.contact.first || ''), field('clast', 'Nom', S.contact.last || '')),
+    h('div', { class: 'two' }, field('cnick', 'Surnom (facultatif)', S.contact.nick || '', { placeholder: 'Joe' }), field('crole', 'Rôle', S.contact.role || '', { placeholder: 'Régisseur général' })), field('phone', 'Téléphone', S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
+  h('button', { class: 'go savebar' }, 'Enregistrer les réglages'));
+  return [h('h1', {}, 'Réglages'), daysCard(), form, backupCard(), closeCard()];
+}
+// ---------- Production : nom, logo, couleur dominante ----------
+// Couleurs franches d'une image (ni gris, ni presque blanc ou noir), les plus présentes d'abord.
+async function logoColors(src) {
+  try {
+    const img = await createImageBitmap(await (await fetch(src)).blob()), k = 64 / Math.max(img.width, img.height);
+    const c = h('canvas', { width: Math.max(1, Math.round(img.width * k)), height: Math.max(1, Math.round(img.height * k)) }), g = c.getContext('2d');
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const px = g.getImageData(0, 0, c.width, c.height).data, bins = new Map();
+    let lsum = 0, ln = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 200) continue;
+      const p = [px[i], px[i + 1], px[i + 2]], [hh, s, l] = hsl(p);
+      lsum += l; ln++;
+      if (s < 0.3 || l < 0.12 || l > 0.88) continue;
+      const k2 = Math.round(hh / 15) % 24, b = bins.get(k2) || { n: 0, sum: [0, 0, 0] };
+      b.n++; p.forEach((v, j) => (b.sum[j] += v)); bins.set(k2, b);
+    }
+    const out = [];
+    for (const [k2, b] of [...bins].sort((a, z) => z[1].n - a[1].n)) {
+      if (b.n < 6 || out.some((o) => Math.min(Math.abs(o.k - k2), 24 - Math.abs(o.k - k2)) < 2)) continue;
+      out.push({ k: k2, color: hex(b.sum.map((v) => v / b.n)) });
+      if (out.length === 3) break;
+    }
+    const colors = out.map((o) => o.color);
+    colors.dark = ln > 0 && lsum / ln < 0.32; // logo foncé : illisible sur fond sombre sans passer en blanc
+    return colors;
+  } catch { return []; }
+}
+function productionCard(f, field) {
+  const st = (f.brand = { logo: S.event.logo || '', logoInv: !!S.event.logoInv, color: S.event.color || ARKANE });
+  const box = h('div', { class: 'card prodcard' });
+  let found = null;
+  const draw = () => {
+    const src = st.logo ? '/api/photo/' + st.logo : '/logo_arkane_media.webp';
+    if (found === null) { found = []; logoColors(src).then((x) => { found = x; draw(); }); }
+    const pick = (c) => { st.color = c; markDirty(); draw(); };
+    // Pastilles : couleurs du logo, bleu Arkane, couleur actuelle ; sans doublon à l'œil nu.
+    const near = (a, b) => { const x = rgb(a), y = rgb(b); return x.reduce((t, v, i) => t + Math.abs(v - y[i]), 0) < 40; };
+    const chips = [...found, ARKANE, st.color].reduce((l, c) => (l.some((x) => near(x, c)) ? l : [...l, c]), []);
+    const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onchange: async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      toast('Envoi du logo…');
+      try {
+        const img = await createImageBitmap(file).catch(() => { throw new Error('Image illisible : essaie un PNG ou un JPG'); });
+        const k = Math.min(1, 800 / Math.max(img.width, img.height)), c = h('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+        const p = await api('admin/photo', { method: 'POST', raw: blob, headers: { 'content-type': 'image/png' } });
+        const cols = await logoColors('/api/photo/' + p.id);
+        st.logo = p.id; st.logoInv = !!cols.dark; found = cols; if (cols[0]) st.color = cols[0];
+        markDirty(); draw();
+        toast('Logo prêt : enregistre les réglages');
+      } catch (x) { toast(x.message); }
+    } });
+    const vars = brandVars(st.color, false);
+    box.replaceChildren(h('h3', {}, 'Production'), field('prod', 'Nom de la production', f.prod?.value ?? (S.event.prod || 'Arkane Média')),
+      h('div', { class: 'lab' }, 'Logo'),
+      h('div', { class: 'logorow' }, h('div', { class: 'logobox' }, h('img', { src, alt: 'Logo' })),
+        h('div', { class: 'logobtns' }, h('button', { type: 'button', onclick: () => fileIn.click() }, 'Changer le logo'),
+          st.logo && h('button', { type: 'button', class: 'link', onclick: () => { st.logo = ''; st.color = ARKANE; found = null; markDirty(); draw(); } }, 'Revenir au logo Arkane')), fileIn),
+      h('div', { class: 'lab' }, 'Couleur dominante'),
+      h('div', { class: 'swatches' }, chips.map((c) => h('button', { type: 'button', class: 'sw', style: `background:${c}`, 'aria-pressed': String(c.toLowerCase() === st.color.toLowerCase() || (near(c, st.color) && !chips.some((x) => x.toLowerCase() === st.color.toLowerCase()))), 'aria-label': 'Couleur ' + c, title: c === ARKANE ? 'Bleu Arkane' : c, onclick: () => pick(c) })),
+        h('label', { class: 'sw custom', title: 'Autre couleur' }, '+', h('input', { type: 'color', value: st.color, oninput: (e) => pick(e.target.value) }))),
+      !found.length && st.logo ? h('p', { class: 'mute small' }, 'Aucune couleur franche trouvée dans le logo : choisis-en une avec +.') : '',
+      h('div', { class: 'bprev', style: Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';') },
+        h('div', { class: 'bhero' }, h('small', {}, 'Aperçu'), h('b', {}, 'Jeudi, midi'), h('span', { class: 'bcta' }, 'Commander')),
+        h('span', { class: 'bbtn' }, 'Valider')));
+    f.prod = box.querySelector('input');
+  };
+  draw();
+  return box;
+}
+// Fin de l'événement : efface les données personnelles, garde le reste pour les archives.
+function closeCard() {
+  const fmt = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  if (S.closed) return h('div', { class: 'card' }, h('h3', {}, 'Événement terminé'),
+    h('p', { class: 'mute' }, `Clôturé le ${fmt(S.closed)}. Les noms, téléphones et remarques ont été effacés ; les liens des équipes affichent « événement terminé ». Les repas, quantités et montants restent pour les archives.`),
+    h('button', { type: 'button', class: 'wide', onclick: () => confirm('Rouvrir l’événement ? Les équipes pourront de nouveau commander et chaque chef devra remplir sa fiche.') && run(() => api('admin/reopen', { method: 'POST' }), 'Événement rouvert') }, 'Rouvrir l’événement'));
+  const last = S.meals.map((m) => m.date).sort().at(-1), auto = last && new Date(Date.parse(last + 'T12:00:00Z') + 8 * 86400000);
+  return h('div', { class: 'card' }, h('h3', {}, 'Fin de l’événement'),
+    h('p', { class: 'mute' }, `Clôturer efface les noms et téléphones des chefs, le contact ci-dessus et les remarques des commandes. Les repas, quantités et montants sont gardés.${auto ? ` Sans action de ta part, c’est fait automatiquement le ${fmt(auto)}.` : ''}`),
+    h('button', { type: 'button', class: 'wide danger', onclick: () => {
+      if (!confirm('Clôturer l’événement ?\n\nLes données personnelles seront effacées définitivement et les équipes ne pourront plus commander.')) return;
+      if (!confirm('Dernière confirmation : as-tu téléchargé une sauvegarde si tu en as besoin ?')) return;
+      run(() => api('admin/close', { method: 'POST', body: { summary: Bil.summary(S) } }), 'Événement clôturé');
+    } }, 'Clôturer l’événement'));
+}
+// Sauvegarde complète (réglages, équipes, liens, commandes) dans un fichier, lu à jour depuis le serveur.
+function backupCard() {
+  // Téléchargement immédiat, dans le geste de l'utilisateur : sur iPhone, Safari ignore un téléchargement lancé après une attente réseau.
+  // Les données affichées sont rafraîchies toutes les 10 s et après chaque modification.
+  const save = () => {
+    try {
+      const d = S, t = new Date(), p = (n) => String(n).padStart(2, '0');
+      download(`arkane-repas-sauvegarde-${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}-${p(t.getHours())}h${p(t.getMinutes())}.json`, JSON.stringify({ app: 'arkane-repas', savedAt: t.toISOString(), state: d }, null, 1), 'application/json');
+    } catch (e) { toast(e.message); }
+  };
+  return h('div', { class: 'card' }, h('h3', {}, 'Sauvegarde'),
+    h('p', { class: 'mute' }, 'Tout l’événement dans un fichier : réglages, équipes, liens et commandes. Garde-le en lieu sûr, il contient les liens secrets et les numéros des chefs.'),
+    h('button', { type: 'button', class: 'wide', onclick: save }, svg(I.export), 'Télécharger la sauvegarde'));
+}
+
+// ---------- Cadre : en-tête, onglets du bas ----------
+const TABS = [['repas', 'Repas', I.meal], ['resto', 'Restos', I.store], ['equipes', 'Équipes', I.users], ['exports', 'Exports', I.export], ['reglages', 'Réglages', I.gear]];
+function header(out) {
+  return h('header', { class: 'top' }, logo(() => { if (tab === 'repas' && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; restId = null; openRow = null; render(); scrollTo(0, 0); }),
+    h('div', { class: 'ttl' }, h('b', {}, 'Console'), S?.event?.name && h('span', {}, S.event.name)),
+    out && ibtn(I.logout, 'Déconnexion', async () => { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
+}
+const nav = () => h('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS.map(([id, name, ic]) => h('button', { 'aria-current': tab === id ? 'page' : null,
+  onclick: () => { if (tab === id && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = id; restId = null; openRow = null; render(); scrollTo(0, 0); } },
+h('span', { class: 'ico' }, svg(ic)), h('span', {}, name))));
+function loginView() {
+  S = null;
+  document.querySelectorAll('dialog').forEach((d) => d.close());
+  document.body.classList.remove('dirty', 'app');
+  const p = h('input', { type: 'password', autocomplete: 'current-password', required: true }), err = h('p', { class: 'danger', role: 'alert' });
+  root.replaceChildren(h('div', { class: 'login' }, logo(), h('h1', {}, "Console d'administration"), h('form', { class: 'card', onsubmit: async (e) => {
+    e.preventDefault(); err.textContent = '';
+    try { await api('admin/login', { method: 'POST', body: { password: p.value } }); await start(); }
+    catch (x) { err.textContent = x.message; p.value = ''; p.focus(); }
+  } }, h('input', { type: 'text', autocomplete: 'username', value: 'admin', hidden: true }), h('label', {}, 'Mot de passe', p), err, h('button', { class: 'go wide' }, 'Se connecter'))));
+}
+function render() {
+  if (!S) return;
+  setBrand(S.event);
+  const view = { repas: viewMeals, resto: viewRest, equipes: viewTeams, exports: viewExports, reglages: viewSettings }[tab]();
+  root.replaceChildren(...[header(true), h('div', { class: 'page' }, view), nav()].flat(Infinity).filter(Boolean));
+  dirty = false;
+  document.body.classList.remove('dirty');
+  document.body.classList.add('app');
+  document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');
+  // Garde le repas choisi visible dans la bande de repas.
+  const c = root.querySelector('.picker .chips'), b = c?.querySelector('[aria-pressed=true]');
+  if (b) c.scrollLeft = b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2;
+}
+async function poll() {
+  if (!S || document.hidden || busy || dirty || !['repas', 'exports'].includes(tab)) return;
+  try { const d = await api('admin/state'); if (S && !busy && !dirty && !document.querySelector('dialog[open]') && JSON.stringify(d) !== JSON.stringify(S)) { S = d; render(); } }
+  catch (e) { if (e.status === 401) loginView(); }
+}
+async function start() {
+  S = await api('admin/state');
+  render();
+}
+root.addEventListener('input', markDirty);
+addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+footer();
+setInterval(poll, 10000);
+document.addEventListener('visibilitychange', poll);
+try { await start(); }
+catch (e) { if (e.status === 401) loginView(); else root.replaceChildren(header(false), h('p', {}, e.message), h('button', { onclick: () => location.reload() }, 'Réessayer')); }

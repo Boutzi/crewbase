@@ -1,0 +1,122 @@
+// Règles communes au serveur et aux pages (aucun accès au DOM ici).
+const weekday = (d) => new Date(d + 'T12:00:00Z').getUTCDay();
+// Heure de Paris -> instant réel, été comme hiver.
+function parisMs(date, time) {
+  const t = Date.parse(`${date}T${time}:00Z`);
+  const p = new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'medium' }).format(t);
+  return t - (Date.parse(p.replace(' ', 'T') + 'Z') - t);
+}
+// Un repas a un ou plusieurs services (1, 2, 3…), chacun avec ses réglages :
+// restaurant, mode, heure, durée, heure limite, info. Un service sans restaurant est masqué.
+// m.assign[équipe] = liste des services de l'équipe, ex. [2] ou [1, 3]. Absente : service 1.
+// (Anciennes données : 2 = [2], 'both' = [1, 2].)
+// svcView donne un « repas » à plat pour un service : toutes les règles ci-dessous s'y appliquent.
+export const MAX_SVC = 6;
+export const svcView = (m, n) => (m.services?.[n - 1] ? { ...m, ...m.services[n - 1], svc: n } : null);
+export function assigned(m, teamId) {
+  const a = m.assign?.[teamId], n = m.services?.length || 1;
+  const list = (Array.isArray(a) ? a : a === 'both' ? [1, 2] : a === 2 ? [2] : [1]).map(Number).filter((k) => k >= 1 && k <= n);
+  return list.length ? [...new Set(list)].sort((x, y) => x - y) : [1];
+}
+export const svcsOf = (m, teamId) => (m.teams.includes(teamId) ? assigned(m, teamId) : []);
+export const orderId = (mealId, teamId, n) => `${mealId}:${teamId}${n > 1 ? ':' + n : ''}`;
+// Clé de commande « repas:équipe[:service] » -> ses morceaux.
+export const parseOrderId = (k) => { const [mealId, teamId, n] = k.split(':'); return { mealId, teamId, svc: Number(n) || 1 }; };
+export const isLate = (m) => !!m.deadline && Date.now() >= parisMs(m.date, m.deadline);
+// Minutes restantes avant l'heure limite (négatif une fois passée), ou null sans heure limite.
+export const minutesLeft = (m) => (m.deadline ? Math.ceil((parisMs(m.date, m.deadline) - Date.now()) / 60000) : null);
+// time : heure du service concerné (service 1 = heure du repas).
+export const isPast = (m, time = m.time) => Date.now() >= parisMs(m.date, time || (m.slot === 'midi' ? '15:00' : '23:00'));
+
+// Une section peut être réservée à certains jours et à un service (« midi » ou « soir »).
+export const menuOf = (r, m) => (r?.sections || []).filter((s) => s.items.length && (!s.days || s.days.includes(weekday(m.date))) && (!s.slot || s.slot === m.slot));
+// Ce que les équipes peuvent choisir : sans les articles masqués.
+export const visibleMenu = (r, m) => menuOf(r, m).map((s) => ({ ...s, items: s.items.filter((i) => !i.hidden) })).filter((s) => s.items.length);
+export const findItem = (r, id) => (r?.sections || []).flatMap((s) => s.items).find((i) => i.id === id);
+// Un choix relié à un plat de la carte (formules) suit sa rupture.
+const soldOut = (r, c) => { const i = c.item && findItem(r, c.item); return !!c.out || (!!i && !!(i.out || i.hidden)); };
+export const groupsOf = (r, item) => (item.groups || []).map((g) => r.groups.find((x) => x.id === g)).filter(Boolean)
+  .map((g) => ({ ...g, choices: g.choices.map((c) => ({ ...c, out: soldOut(r, c) })) }));
+
+// Raison pour laquelle une ligne ne peut plus être servie, ou null.
+// Un repas passé a déjà été servi : une rupture déclarée ensuite ne l'invalide pas.
+// Un article masqué reste valable dans les commandes qui le contiennent déjà.
+export function problem(line, r, m, past = false) {
+  if (line.free != null || past) return null; // saisie libre (même vide : elle est ignorée à l'envoi)
+  const item = menuOf(r, m).flatMap((s) => s.items).find((i) => i.id === line.item);
+  if (!item) return 'Plus à la carte';
+  if (item.out) return 'Indisponible';
+  for (const g of groupsOf(r, item)) {
+    const c = g.choices.find((x) => x.name === line.opts?.[g.id]);
+    if (!c) return `${g.name} à choisir`;
+    if (c.out) return `Indisponible : ${c.name}`;
+  }
+  return null;
+}
+export function label(line, r) {
+  if (line.free) return line.free;
+  const item = findItem(r, line.item);
+  if (!item) return line.name || 'Plat supprimé';
+  const o = groupsOf(r, item).map((g) => g.choices.find((c) => c.name === line.opts?.[g.id]) || { name: line.opts?.[g.id], none: !line.opts?.[g.id] })
+    .filter((c) => !c.none).map((c) => c.name);
+  return item.name + (o.length ? ` (${o.join(', ')})` : '');
+}
+// Prix unitaire en centimes, toujours lu dans le catalogue actuel (jamais copié dans la commande).
+export function cents(line, r) {
+  const item = !line.free && findItem(r, line.item);
+  if (!item) return 0;
+  return Math.round(100 * ((item.price || 0) + groupsOf(r, item).reduce((t, g) => t + (g.choices.find((c) => c.name === line.opts?.[g.id])?.price || 0), 0)));
+}
+// Article d'une rubrique « boissons / extras » : il ne compte pas comme un plat.
+// Article d'une rubrique marquée « boissons » (boissons, cafés, extras).
+export const isExtra = (r, line) => !line.free && (r?.sections || []).some((s) => s.extra && s.items.some((i) => i.id === line.item));
+export const countDishes = (lines, r) => lines.reduce((t, l) => t + (isExtra(r, l) ? 0 : l.qty), 0);
+export const countExtras = (lines, r) => lines.reduce((t, l) => t + (isExtra(r, l) ? l.qty : 0), 0);
+// Téléphone international « +33612345678 » à partir d'un indicatif et d'un numéro national.
+export function phoneJoin(code, num) {
+  const d = String(num || '').replace(/\D/g, '').replace(/^0+/, '');
+  const full = String(code).replace(/\D/g, '') + d;
+  return d.length >= 6 && full.length <= 15 ? '+' + full : '';
+}
+// Indicatifs proposés pour le téléphone du chef d'équipe (le premier est celui par défaut).
+export const COUNTRIES = [['33', '🇫🇷'], ['32', '🇧🇪'], ['41', '🇨🇭'], ['352', '🇱🇺'], ['377', '🇲🇨'], ['44', '🇬🇧'], ['34', '🇪🇸'], ['39', '🇮🇹'], ['49', '🇩🇪'], ['351', '🇵🇹'], ['31', '🇳🇱'], ['1', '🇺🇸'], ['212', '🇲🇦'], ['213', '🇩🇿'], ['216', '🇹🇳']];
+// « +33612345678 » -> ['33', '612345678'] pour pré-remplir le formulaire.
+export function phoneSplit(p) {
+  const d = String(p || '').replace(/\D/g, '');
+  const c = COUNTRIES.map((x) => x[0]).sort((a, b) => b.length - a.length).find((k) => d.startsWith(k));
+  return c ? [c, d.slice(c.length)] : ['33', ''];
+}
+export const isStale = (o, m) => o.lines.length > 0 && o.restaurantId !== m.restaurantId;
+export const problems = (o, m, r, past) => o.lines.filter((l) => problem(l, r, m, past));
+export const needsRedo = (o, m, r, past) => isStale(o, m) || problems(o, m, r, past).length > 0;
+
+export const euro = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
+export const hour = (t) => { if (!t) return ''; const [a, b] = t.split(':'); return `${+a}h${b === '00' ? '' : b}`; };
+// Durée en minutes (0 = non précisée). Par défaut : 1h le midi, rien le soir.
+export const durationOf = (m) => (m.duration == null ? (m.slot === 'midi' ? 60 : 0) : Number(m.duration) || 0);
+// Heure de reprise « HH:MM », ou '' si l'heure ou la durée manque.
+export function endOf(m, time) {
+  if (!time || !durationOf(m)) return '';
+  const [a, b] = time.split(':').map(Number), t = (a * 60 + b + durationOf(m)) % 1440;
+  return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+}
+export const span = (m, time) => [time, endOf(m, time)].filter(Boolean).map(hour).join(' - ');
+export const dayName = (d) => { const s = new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); return s[0].toUpperCase() + s.slice(1); };
+export const mealName = (m) => `${dayName(m.date)}, ${m.slot}`;
+export const mealShort = (m) => `${dayName(m.date).slice(0, 3)}. ${+m.date.slice(8)} ${m.slot}`;
+export const mapsUrl = (name, address) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name} ${address}`);
+
+// Téléphone saisi « à la française » -> 33761896251 (sans +), ou '' si illisible.
+export function phoneIntl(p) {
+  let d = String(p || '').replace(/\(0\)/g, '').replace(/[^\d+]/g, '');
+  d = d.startsWith('+') ? d.slice(1) : d.startsWith('00') ? d.slice(2) : d.startsWith('0') ? '33' + d.slice(1) : d;
+  return /^\d{8,15}$/.test(d) ? d : '';
+}
+export function phoneNice(p) {
+  const d = phoneIntl(p);
+  return /^33\d{9}$/.test(d) ? ('0' + d.slice(2)).replace(/(\d\d)(?=\d)/g, '$1 ') : d ? '+' + d : String(p || '');
+}
+export const fullName = (c) => [c?.first, c?.last].filter(Boolean).join(' ');
+// Nom utilisé avec les équipes : le surnom s'il y en a un, sinon le prénom.
+export const callName = (c) => c?.nick || c?.first || '';
+export const waContact = (contact, team) => `https://wa.me/${phoneIntl(contact.phone)}?text=` + encodeURIComponent(`Bonjour ${callName(contact)}, c'est l'équipe ${team} au sujet des repas :\n`);

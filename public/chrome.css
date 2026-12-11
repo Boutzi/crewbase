@@ -1,0 +1,47 @@
+/* Habillage : équipes en clair, admin en sombre (html.dark). Chargé après style.css. */
+html.dark{color-scheme:dark;--bg:#101219;--card:#1a1d28;--ink:#eef0f7;--mute:#a3a8bb;--line:#323747;--go:#a0aaff;--soft:#23294f;--warn:#ffc978;--warnbg:#3a2a10;--red:#ff8a8f;--redbg:#3b1619}
+html.dark .brand img.inv{filter:brightness(0) invert(1)} /* logo bleu illisible sur fond sombre : version blanche */
+html.dark .danger{color:#ff9a94}
+main{padding-bottom:24px}
+body:has(.bar){padding-bottom:calc(84px + env(safe-area-inset-bottom))}body:has(.bar .reset){padding-bottom:calc(136px + env(safe-area-inset-bottom))}
+body:has(.bar .reset) .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
+.bar .reset{width:100%;min-height:44px;margin-top:8px}
+.brand{flex-direction:column;align-items:center;gap:8px;padding:20px 0 12px}.brand img{display:block}
+.brand b{font-size:15px}
+.event{text-align:center;padding:4px 0 8px;line-height:1.3}.event strong{display:block;font-size:15px;letter-spacing:.02em;text-wrap:balance}.event span{display:block;color:var(--mute);font-size:14px;margin-top:4px}
+.teamname{background:var(--fill);color:var(--on);border-radius:14px;padding:16px;margin:16px 0;text-align:center}.teamname span{font-size:14px;opacity:.85}.teamname h1{font-size:32px;margin:0;overflow-wrap:anywhere}
+.meal{width:100%;justify-content:space-between;gap:12px;text-align:left;padding:14px 16px;margin:0 0 10px;border-radius:14px;min-height:72px}.meal>:first-child{display:grid;gap:2px;font-weight:400;min-width:0}.svc{color:var(--go);font-weight:700}
+.tag{display:inline-flex;align-items:center;gap:5px;flex:none}.tag svg{width:14px;height:14px}.tag.off{color:var(--mute);background:var(--bg)}
+svg.ic{width:22px;height:22px;flex:none}
+.lock{display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--bg);border-radius:12px;padding:14px 16px;margin:12px 0}.lock svg{width:26px;height:26px}
+fieldset{border:0;margin:0;padding:0;min-width:0}fieldset:disabled{opacity:.7}fieldset:disabled input[type=range]::-webkit-slider-thumb{background:var(--mute)}textarea:disabled{background:var(--bg)}
+.contact{text-align:center;margin-top:32px}.contact h3{margin:0;font-size:18px}.contact p{margin:2px 0 14px}.contact .btn{display:flex;width:100%;min-height:52px;gap:10px;margin-top:10px}.contact .mute{margin:12px 0 0}
+.wa{background:#25d366;border-color:#25d366;color:#062b14}
+.foot{font-size:12px;color:var(--mute);text-align:center;padding:24px 16px calc(20px + env(safe-area-inset-bottom))}.foot a{color:inherit;text-decoration:none}.foot a:hover{text-decoration:underline}
+/* Admin */
+.console{position:relative}.console .out{position:absolute;right:0;top:8px;font-size:14px}
+.team{border-top:1px solid var(--line);padding:10px 0}.team:first-child{border:0}.team .pick{display:flex;gap:12px;align-items:center;margin:0;font-size:16px;min-height:44px}.team .pick input{margin:0}.team .split{padding:4px 0 8px 34px}.team .split button{min-height:42px;font-size:15px}
+.url{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;background:var(--bg);border-radius:8px;padding:10px;margin:8px 0;user-select:all}
+.acts>*{flex:1 1 auto}.price{width:92px;text-align:right}
+.lockrow{display:flex;justify-content:space-between;align-items:center;gap:12px}
+/* QR plein écran, toujours sur fond blanc */
+dialog.qr{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;padding:max(16px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));background:#fff;color:#000;color-scheme:light;cursor:pointer}
+dialog.qr[open]{display:flex;flex-direction:column;align-items:center;gap:12px}
+dialog.qr h1{font-size:clamp(28px,8vw,52px);margin:0;text-align:center;overflow-wrap:anywhere}
+dialog.qr .code{flex:1;min-height:0;width:100%;display:flex;justify-content:center}dialog.qr svg{width:100%;height:100%;display:block}
+dialog.qr button{border:0;background:none;color:#555;font-weight:400;font-size:15px;flex:none}
+/* Carte du repas, côté équipes */
+.info .when{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}.info .pill{background:#fff;color:#0d1ad1;border-radius:99px;padding:3px 12px;font-size:14px;font-weight:700;flex:none}
+.info h1{margin:8px 0 2px}.info p{margin:0;font-size:15px}.info .note{margin-top:14px}.info a.maps{margin-top:14px}
+.info .times{display:flex;gap:10px;margin-top:16px}.info .times>div{flex:1 1 auto;background:#ffffff24;border-radius:12px;padding:10px 12px}.info .times span{display:block;font-size:13.5px}.info .times b{display:block;font-size:26px;line-height:1.2}
+.svcbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}.svcbox h3{margin:0 0 4px}
+/* Fiche du chef d'équipe */
+.tel{display:flex;gap:8px}.tel select{width:118px;flex:none}.tel input{flex:1;min-width:0}
+.chefline{display:block;margin:-6px auto 8px;font-size:14px;color:var(--mute);text-decoration:none}
+.info .note{white-space:pre-line}
+/* Logo cliquable : retour à l'accueil de la page */
+button.logo{display:block;flex:none;padding:0;margin:0;border:0;background:none;min-height:0;width:auto;cursor:pointer;border-radius:8px}
+button.logo img{display:block}
+/* Couleur de production claire (jaune, vert pomme…) : textes et logo sombres sur la couleur */
+html.brand-light dialog.qr header img{filter:brightness(0)}
+html.brand-light dialog.qr button.qclose{color:#14172a;background:#0000001a;border-color:#00000033}
