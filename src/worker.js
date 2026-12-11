@@ -190,6 +190,7 @@ export class Store extends DurableObject {
     }
     if (route === 'GET /api/admin/state') return json(await this.state());
     if (route === 'PUT /api/admin/config') return this.saveConfig(await req.json());
+    if (route === 'POST /api/admin/restore') return this.restore(await req.json().catch(() => null));
     if (route === 'POST /api/admin/close') {
       // Résumé chiffré de l'édition (sans donnée personnelle), gardé pour comparer avec les suivantes.
       const b = await req.json().catch(() => ({})), s = b?.summary;
@@ -230,17 +231,20 @@ export class Store extends DurableObject {
     }
     return fail('Introuvable', 404);
   }
-  async saveConfig(b) {
+  // restore : rechargement d'une sauvegarde. Les liens secrets et fiches des chefs viennent alors du fichier,
+  // et l'état actuel est entièrement remplacé (pas de contrôle de révision ni d'articles déjà commandés).
+  async saveConfig(b, restore = false) {
     const cur = await this.state();
-    if (b.rev !== cur.rev) return fail("L'admin a été modifié ailleurs : la page a été rechargée, refais ta modification.", 409);
+    if (!restore && b.rev !== cur.rev) return fail("L'admin a été modifié ailleurs : la page a été rechargée, refais ta modification.", 409);
     if (![b.services, b.meals, b.restaurants].every(Array.isArray) || !b.event || !b.contact) return fail('Données invalides');
     if (!b.meals.length) return fail('Garde au moins un jour.');
     if (b.meals.some((m) => !/^\d{4}-\d\d-\d\d$/.test(m.date) || Number.isNaN(Date.parse(m.date)) || !['midi', 'soir'].includes(m.slot) || m.id !== `${m.date}-${m.slot}`)
       || new Set(b.meals.map((m) => m.id)).size !== b.meals.length) return fail('Date invalide ou en double.');
     // Les liens secrets sont gérés ici uniquement : jamais repris de ce qu'envoie la page.
     const services = b.services.map((s) => {
-      const old = cur.services.find((x) => x.id === s.id), chef = 'chef' in s ? cleanChef(s.chef) : old?.chef || null;
-      return { id: String(s.id), name: text(s.name, 60), token: old?.token || newToken(), ...(chef ? { chef } : {}) };
+      const old = cur.services.find((x) => x.id === s.id), chef = restore ? (s.chef ? cleanChef(s.chef) : null) : 'chef' in s ? cleanChef(s.chef) : old?.chef || null;
+      const token = restore && /^[0-9a-f]{48}$/.test(s.token || '') ? s.token : old?.token || newToken();
+      return { id: String(s.id), name: text(s.name, 60), token, ...(chef ? { chef } : {}) };
     });
     const ids = new Set(services.map((s) => s.id)), all = services.map((s) => s.id);
     // Une commande d'un service retiré à une équipe est gardée, mais n'est plus comptée.
@@ -254,7 +258,7 @@ export class Store extends DurableObject {
       return { id: m.id, date: m.date, slot: m.slot, locked: !!m.locked, teams, assign, services: svcs };
     }).sort((a, z) => (a.id < z.id ? -1 : 1));
     // Un article déjà commandé ne peut qu'être masqué : le supprimer fausserait la compta.
-    for (const [k, o] of Object.entries(cur.orders)) {
+    if (!restore) for (const [k, o] of Object.entries(cur.orders)) {
       const { mealId, teamId: t, svc } = parseOrderId(k), om = cur.meals.find((m) => m.id === mealId), v = om && svcView(om, svc);
       if (!ids.has(t) || !v || isStale(o, v)) continue;
       const was = cur.restaurants.find((r) => r.id === o.restaurantId), now = b.restaurants.find((r) => r.id === o.restaurantId);
@@ -267,8 +271,37 @@ export class Store extends DurableObject {
     event.color = /^#[0-9a-f]{6}$/i.test(b.event.color || '') ? b.event.color.toLowerCase() : '';
     event.logoInv = !!b.event.logoInv; // logo foncé : affiché en blanc sur fond sombre
     const contact = cleanContact(b.contact);
-    const next = { v: 5, rev: cur.rev + 1, services, meals, restaurants: b.restaurants, event, contact, ...(cur.closed ? { closed: cur.closed } : {}) };
+    const closed = restore ? (Number.isFinite(b.closed) ? b.closed : null) : cur.closed;
+    const next = { v: 5, rev: cur.rev + 1, services, meals, restaurants: b.restaurants, event, contact, ...(closed ? { closed } : {}) };
+    if (restore) return next;
     await this.ctx.storage.put('config', next); await this.schedule(next);
+    return json(await this.state());
+  }
+  // ---------- Restauration d'une sauvegarde ----------
+  // Remplace tout : réglages, liens des équipes, commandes. Les photos du fichier sont rechargées, les résumés d'archives ajoutés.
+  async restore(d) {
+    const s = d?.state;
+    if (!s || s.v !== 5 || !s.orders || typeof s.orders !== 'object') return fail('Ce fichier n’est pas une sauvegarde valide.');
+    const next = await this.saveConfig(s, true);
+    if (next instanceof Response) return next;
+    const st = this.ctx.storage;
+    // Filet de sécurité : l'état remplacé reste stocké (effacé à la clôture, comme les autres sauvegardes internes).
+    try { await st.put('backup:restore-' + Date.now(), await this.state()); } catch { /* trop volumineux : on continue sans */ }
+    for (const [id, f] of Object.entries(d.photos || {})) {
+      if (!/^[0-9a-f-]{36}$/.test(id) || !TYPES.includes(f?.type) || typeof f.data !== 'string') continue;
+      const data = Uint8Array.from(atob(f.data), (ch) => ch.charCodeAt(0));
+      if (data.length <= MAX_FILE) await st.put('photo:' + id, { type: f.type, data });
+    }
+    for (const k of (await st.list({ prefix: 'order:' })).keys()) await st.delete(k);
+    for (const [k, o] of Object.entries(s.orders)) {
+      if (!/^[\w-]+:[\w-]+(:\d+)?$/.test(k) || !o || !Array.isArray(o.lines)) continue;
+      const num = (v) => (Number.isFinite(v) ? v : 0);
+      await st.put('order:' + k, { lines: o.lines.slice(0, 100), people: num(o.people), note: text(o.note, 500), restaurantId: String(o.restaurantId || ''),
+        updatedAt: num(o.updatedAt), ...(Number.isFinite(o.chefAt) ? { chefAt: o.chefAt } : {}) });
+    }
+    const known = new Set([...(await st.list({ prefix: 'archive:' })).values()].map((a) => a.closed));
+    for (const a of Array.isArray(s.archives) ? s.archives : []) if (a && Number.isFinite(a.closed) && !known.has(a.closed)) await st.put('archive:' + a.closed, a);
+    await st.put('config', next); await this.schedule(next);
     return json(await this.state());
   }
   // ---------- Commandes ----------

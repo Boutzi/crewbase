@@ -698,19 +698,50 @@ function closeCard() {
       run(() => api('admin/close', { method: 'POST', body: { summary: Bil.summary(S) } }), 'Événement clôturé');
     } }, 'Clôturer l’événement'));
 }
-// Sauvegarde complète (réglages, équipes, liens, commandes) dans un fichier, lu à jour depuis le serveur.
+// Sauvegarde complète (réglages, équipes, liens, commandes, photos) dans un fichier, et restauration.
+// Les photos sont chargées à l'avance : le téléchargement part ainsi dans le geste de l'utilisateur
+// (sur iPhone, Safari ignore un téléchargement lancé après une attente réseau).
+const photoCache = new Map();
+const photoIds = () => [S.event.logo, ...S.restaurants.flatMap((r) => (r.photos || []).map((p) => p.id))].filter(Boolean);
+async function loadPhotos() {
+  for (const id of photoIds()) {
+    if (photoCache.has(id)) continue;
+    photoCache.set(id, null);
+    try {
+      const r = await fetch('/api/photo/' + id); if (!r.ok) throw 0;
+      const b = new Uint8Array(await r.arrayBuffer()); let bin = '';
+      for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+      photoCache.set(id, { type: r.headers.get('content-type'), data: btoa(bin) });
+    } catch { photoCache.delete(id); }
+  }
+}
 function backupCard() {
-  // Téléchargement immédiat, dans le geste de l'utilisateur : sur iPhone, Safari ignore un téléchargement lancé après une attente réseau.
-  // Les données affichées sont rafraîchies toutes les 10 s et après chaque modification.
+  loadPhotos();
   const save = () => {
     try {
-      const d = S, t = new Date(), p = (n) => String(n).padStart(2, '0');
-      download(`catering-sauvegarde-${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}-${p(t.getHours())}h${p(t.getMinutes())}.json`, JSON.stringify({ app: 'arkane-repas', savedAt: t.toISOString(), state: d }, null, 1), 'application/json');
+      const t = new Date(), p = (n) => String(n).padStart(2, '0'), photos = {};
+      for (const id of photoIds()) if (photoCache.get(id)) photos[id] = photoCache.get(id);
+      const missing = photoIds().length - Object.keys(photos).length;
+      download(`catering-sauvegarde-${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}-${p(t.getHours())}h${p(t.getMinutes())}.json`,
+        JSON.stringify({ app: 'arkane-repas', savedAt: t.toISOString(), state: S, photos }), 'application/json');
+      if (missing) toast(`${missing} photo(s) pas encore chargée(s) : refais une sauvegarde dans un instant pour les inclure`);
     } catch (e) { toast(e.message); }
   };
+  const restore = async (file) => {
+    let d;
+    try { d = JSON.parse(await file.text()); } catch { return toast('Ce fichier n’est pas une sauvegarde.'); }
+    const s = d?.state;
+    if (!s?.meals || !s.orders) return toast('Ce fichier n’est pas une sauvegarde.');
+    const when = d.savedAt ? new Date(d.savedAt).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : 'date inconnue';
+    if (!confirm(`Restaurer la sauvegarde du ${when} ?\n\n${s.event?.name || 'Événement'}\n${s.services.length} équipes · ${Object.keys(s.orders).length} commandes${s.closed ? ' · événement clôturé' : ''}\n\nTout ce qui est actuellement dans l’app sera remplacé : réglages, équipes, liens et commandes.`)) return;
+    if (!confirm('Dernière confirmation : remplacer les données actuelles par cette sauvegarde ?')) return;
+    run(() => api('admin/restore', { method: 'POST', body: d }), 'Sauvegarde restaurée');
+  };
+  const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); } });
   return h('div', { class: 'card' }, h('h3', {}, 'Sauvegarde'),
-    h('p', { class: 'mute' }, 'Tout l’événement dans un fichier : réglages, équipes, liens et commandes. Garde-le en lieu sûr, il contient les liens secrets et les numéros des chefs.'),
-    h('button', { type: 'button', class: 'wide', onclick: save }, svg(I.export), 'Télécharger la sauvegarde'));
+    h('p', { class: 'mute' }, 'Tout l’événement dans un fichier : réglages, équipes, liens, commandes et photos. Garde-le en lieu sûr, il contient les liens secrets et les numéros des chefs.'),
+    h('button', { type: 'button', class: 'wide', onclick: save }, svg(I.export), 'Télécharger la sauvegarde'),
+    input, h('button', { type: 'button', class: 'wide', onclick: () => input.click() }, 'Restaurer une sauvegarde…'));
 }
 
 // ---------- Cadre : en-tête, onglets du bas ----------
