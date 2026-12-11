@@ -1,5 +1,4 @@
 import { DurableObject } from 'cloudflare:workers';
-import { seed } from './seed.js';
 import { applyMcdo } from './mcdo.js';
 import { applyBertrand } from './bertrand.js';
 import { isPast, svcView, svcsOf, assigned, parseOrderId, phoneIntl, ROLES, MAX_SVC, needsRedo, problem, label, findItem, isStale, visibleMenu } from '../public/shared.js';
@@ -36,6 +35,10 @@ const EN = {
   'Garde au moins un jour.': 'Keep at least one day.',
   'Date invalide ou en double.': 'Invalid or duplicate date.',
   'Ce fichier n’est pas une sauvegarde valide.': 'This file is not a valid backup.',
+  'Événement clôturé : rouvre-le pour le modifier.': 'Event closed: reopen it to make changes.',
+  "Cet événement n'existe plus": 'This event no longer exists',
+  "Indique le nom de l'événement.": 'Enter the event name.',
+  'Choisis au moins un jour et un repas.': 'Choose at least one day and one meal.',
 };
 const PARTS = [[/^Trop d'essais\. Réessaie dans (\d+) min\.$/, 'Too many attempts. Try again in $1 min.'], [/^« (.+) » a déjà été commandé : masque-le au lieu de le supprimer\.$/, '“$1” has already been ordered: hide it instead of deleting it.'], [/^Plat supprimé/, 'Deleted dish'], [/ : plus à la carte$/, ': no longer on the menu'], [/ : Plus à la carte$/, ': no longer on the menu'], [/ : Indisponible : /, ': unavailable: '], [/ : Indisponible$/, ': unavailable'], [/ : (.+) à choisir$/, ': choose $1']];
 async function inLang(res, lang) {
@@ -93,13 +96,220 @@ function migrate(c) {
     services: c.services.map((s) => ({ ...s, token: s.token || newToken() })), meals: c.meals.map((m) => migrateMeal(m, all)) };
 }
 
+// ---------- Plusieurs événements ----------
+// Une seule base : chaque événement range ses réglages et commandes sous « ev:<id>: ».
+// « events » : liste des événements ; « tok:<lien secret> » : événement de chaque équipe.
+// Communs à tous : photos, sessions admin, résumés d'archives.
+const newEvId = () => 'ev' + random(5);
+const LANGS = ['fr', 'en'];
+const lastDay = (c) => c.meals.map((m) => m.date).sort().at(-1) || '';
+const firstDay = (c) => c.meals.map((m) => m.date).sort()[0] || '';
+const todayParis = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Paris' });
+const blankMeal = (date, slot, teams) => ({ id: `${date}-${slot}`, date, slot, locked: false, teams, assign: {}, services: [cleanSvc()] });
+const CLOSED = 'Événement clôturé : rouvre-le pour le modifier.';
+
+class Ev {
+  constructor(store, id) { this.s = store; this.st = store.ctx.storage; this.id = id; this.pre = `ev:${id}:`; }
+  key(k) { return this.pre + k; }
+  config() { return this.st.get(this.key('config')); }
+  // Clés de l'événement commençant par prefix, sans « ev:<id>: » (ex. « order:2027-12-09-midi:equipe »).
+  async list(prefix) { return [...(await this.st.list({ prefix: this.key(prefix) }))].map(([k, v]) => [k.slice(this.pre.length), v]); }
+  async state() {
+    const c = await this.config(), orders = Object.fromEntries((await this.list('order:')).map(([k, v]) => [k.slice(6), v]));
+    const archives = [...(await this.st.list({ prefix: 'archive:' })).values()];
+    return { ...c, id: this.id, orders, archives };
+  }
+  // Ce qu'une équipe a le droit de voir : ses services (restaurant, heure…), ses commandes, rien d'autre.
+  async teamState(team) {
+    const c = await this.config(), orders = {}, meals = [];
+    for (const m of c.meals) {
+      const svcs = svcsOf(m, team.id).map((n) => ({ svc: n, ...m.services[n - 1] })).filter((s) => c.restaurants.some((r) => r.id === s.restaurantId));
+      if (!svcs.length) continue;
+      for (const s of svcs) { const o = await this.st.get(this.key(orderKey(m.id, team.id, s.svc))); if (o) orders[`${m.id}:${s.svc}`] = o; }
+      meals.push({ id: m.id, date: m.date, slot: m.slot, locked: m.locked, svcs });
+    }
+    return { eventId: this.id, team: { id: team.id, name: team.name, chef: team.chef || null }, event: c.event, contact: c.contact, orders, meals,
+      restaurants: c.restaurants.filter((r) => meals.some((m) => m.svcs.some((s) => s.restaurantId === r.id))) };
+  }
+  // Index des liens secrets : retire ceux qui ont disparu, ajoute les nouveaux.
+  async reindex(before, after) {
+    const keep = new Set(after.map((s) => s.token));
+    for (const s of before) if (!keep.has(s.token) && (await this.st.get('tok:' + s.token)) === this.id) await this.st.delete('tok:' + s.token);
+    for (const s of after) await this.st.put('tok:' + s.token, this.id);
+  }
+  // Efface noms, téléphones et remarques ; garde repas, restaurants, quantités et montants pour les archives.
+  async purge() {
+    const c = await this.config();
+    for (const s of c.services) delete s.chef; // les liens restent : ils affichent « événement terminé »
+    c.contact = cleanContact();
+    c.closed = Date.now(); c.rev++;
+    await this.st.put(this.key('config'), c);
+    for (const [k, o] of await this.list('order:')) if (o.note) await this.st.put(this.key(k), { ...o, note: '' });
+    for (const [k] of await this.list('backup:')) await this.st.delete(this.key(k));
+  }
+  // Suppression complète : réglages, commandes, liens. Les photos restent (elles peuvent servir ailleurs).
+  async remove() {
+    const c = await this.config();
+    for (const s of c?.services || []) if ((await this.st.get('tok:' + s.token)) === this.id) await this.st.delete('tok:' + s.token);
+    for (const k of (await this.st.list({ prefix: this.pre })).keys()) await this.st.delete(k);
+  }
+  // restore : rechargement d'une sauvegarde. Les liens secrets et fiches des chefs viennent alors du fichier,
+  // et l'état actuel est entièrement remplacé (pas de contrôle de révision ni d'articles déjà commandés).
+  async saveConfig(b, restore = false) {
+    const cur = await this.state();
+    if (!restore && cur.closed) return fail(CLOSED, 423);
+    if (!restore && b.rev !== cur.rev) return fail("L'admin a été modifié ailleurs : la page a été rechargée, refais ta modification.", 409);
+    if (![b.services, b.meals, b.restaurants].every(Array.isArray) || !b.event || !b.contact) return fail('Données invalides');
+    if (!b.meals.length) return fail('Garde au moins un jour.');
+    if (b.meals.some((m) => !/^\d{4}-\d\d-\d\d$/.test(m.date) || Number.isNaN(Date.parse(m.date)) || !['midi', 'soir'].includes(m.slot) || m.id !== `${m.date}-${m.slot}`)
+      || new Set(b.meals.map((m) => m.id)).size !== b.meals.length) return fail('Date invalide ou en double.');
+    // Les liens secrets sont gérés ici uniquement : jamais repris de ce qu'envoie la page.
+    // Une sauvegarde rechargée garde ses liens, sauf s'ils servent déjà à un autre événement.
+    const services = [];
+    for (const s of b.services) {
+      const old = cur.services.find((x) => x.id === s.id), chef = restore ? (s.chef ? cleanChef(s.chef) : null) : 'chef' in s ? cleanChef(s.chef) : old?.chef || null;
+      let token = old?.token || newToken();
+      if (restore && /^[0-9a-f]{48}$/.test(s.token || '')) { const owner = await this.st.get('tok:' + s.token); token = !owner || owner === this.id ? s.token : newToken(); }
+      services.push({ id: String(s.id), name: text(s.name, 60), token, ...(chef ? { chef } : {}) });
+    }
+    const ids = new Set(services.map((s) => s.id)), all = services.map((s) => s.id);
+    // Une commande d'un service retiré à une équipe est gardée, mais n'est plus comptée.
+    const meals = b.meals.map((x) => {
+      const m = migrateMeal(x, all), teams = [...new Set(m.teams || [])].filter((t) => ids.has(t));
+      const svcs = (Array.isArray(m.services) ? m.services : []).slice(0, MAX_SVC).map(cleanSvc);
+      if (!svcs.length) svcs.push(cleanSvc());
+      // Services de chaque équipe, en liste ; le service 1 seul est la valeur par défaut, non stockée.
+      const assign = {};
+      for (const t of teams) { const a = assigned({ ...m, services: svcs }, t); if (a.join() !== '1') assign[t] = a; }
+      return { id: m.id, date: m.date, slot: m.slot, locked: !!m.locked, teams, assign, services: svcs };
+    }).sort((a, z) => (a.id < z.id ? -1 : 1));
+    // Un article déjà commandé ne peut qu'être masqué : le supprimer fausserait la compta.
+    if (!restore) for (const [k, o] of Object.entries(cur.orders)) {
+      const { mealId, teamId: t, svc } = parseOrderId(k), om = cur.meals.find((m) => m.id === mealId), v = om && svcView(om, svc);
+      if (!ids.has(t) || !v || isStale(o, v)) continue;
+      const was = cur.restaurants.find((r) => r.id === o.restaurantId), now = b.restaurants.find((r) => r.id === o.restaurantId);
+      const lost = o.lines.find((l) => l.item && findItem(was, l.item) && !findItem(now, l.item));
+      if (lost) return fail(`« ${label(lost, was)} » a déjà été commandé : masque-le au lieu de le supprimer.`, 409);
+    }
+    const event = Object.fromEntries(['prod', 'name', 'dates', 'place', 'address'].map((k) => [k, text(b.event[k], 200)]));
+    // Marque de la production : logo (image déjà envoyée) et couleur dominante.
+    event.logo = /^[0-9a-f-]{36}$/.test(b.event.logo || '') ? b.event.logo : '';
+    event.color = /^#[0-9a-f]{6}$/i.test(b.event.color || '') ? b.event.color.toLowerCase() : '';
+    event.logoInv = !!b.event.logoInv; // logo foncé : affiché en blanc sur fond sombre
+    event.lang = LANGS.includes(b.event.lang) ? b.event.lang : cur.event?.lang || 'fr'; // langue de l'événement (annonces, accueil des chefs)
+    const contact = cleanContact(b.contact);
+    const closed = restore ? (Number.isFinite(b.closed) ? b.closed : null) : cur.closed;
+    const next = { v: 5, rev: (cur.rev || 0) + 1, services, meals, restaurants: b.restaurants, event, contact, ...(closed ? { closed } : {}) };
+    if (restore) return next;
+    await this.st.put(this.key('config'), next); await this.reindex(cur.services, next.services); await this.s.schedule();
+    return json(await this.state());
+  }
+  // ---------- Restauration d'une sauvegarde ----------
+  // Remplace tout l'événement : réglages, liens des équipes, commandes. Les photos du fichier sont rechargées, les résumés d'archives ajoutés.
+  async restore(d) {
+    const s = d?.state;
+    if (!s || s.v !== 5 || !s.orders || typeof s.orders !== 'object') return fail('Ce fichier n’est pas une sauvegarde valide.');
+    const next = await this.saveConfig(s, true);
+    if (next instanceof Response) return next;
+    const st = this.st, cur = await this.config();
+    // Filet de sécurité : l'état remplacé reste stocké (effacé à la clôture, comme les autres sauvegardes internes).
+    try { await st.put(this.key('backup:restore-' + Date.now()), await this.state()); } catch { /* trop volumineux : on continue sans */ }
+    for (const [id, f] of Object.entries(d.photos || {})) {
+      if (!/^[0-9a-f-]{36}$/.test(id) || !TYPES.includes(f?.type) || typeof f.data !== 'string') continue;
+      const data = Uint8Array.from(atob(f.data), (ch) => ch.charCodeAt(0));
+      if (data.length <= MAX_FILE) await st.put('photo:' + id, { type: f.type, data });
+    }
+    for (const [k] of await this.list('order:')) await st.delete(this.key(k));
+    for (const [k, o] of Object.entries(s.orders)) {
+      if (!/^[\w-]+:[\w-]+(:\d+)?$/.test(k) || !o || !Array.isArray(o.lines)) continue;
+      const num = (v) => (Number.isFinite(v) ? v : 0);
+      await st.put(this.key('order:' + k), { lines: o.lines.slice(0, 100), people: num(o.people), note: text(o.note, 500), restaurantId: String(o.restaurantId || ''),
+        updatedAt: num(o.updatedAt), ...(Number.isFinite(o.chefAt) ? { chefAt: o.chefAt } : {}) });
+    }
+    const known = new Set([...(await st.list({ prefix: 'archive:' })).values()].map((a) => a.closed));
+    for (const a of Array.isArray(s.archives) ? s.archives : []) if (a && Number.isFinite(a.closed) && !known.has(a.closed)) await st.put('archive:' + a.closed, a);
+    await st.put(this.key('config'), next); await this.reindex(cur?.services || [], next.services); await this.s.schedule();
+    return json(await this.state());
+  }
+  // ---------- Commandes ----------
+  async saveOrder(b, team, isAdmin) {
+    const c = await this.config();
+    if (c.closed) return fail(CLOSED, 423);
+    // « meal » est le service commandé, vu comme un repas : restaurant, heure, heure limite propres.
+    const svc = Math.max(1, Math.floor(Number(b.svc)) || 1), found = c.meals.find((m) => m.id === b.mealId), meal = found && svcView(found, svc);
+    const r = meal && c.restaurants.find((x) => x.id === meal.restaurantId);
+    if (!r) return fail("Ce repas n'existe plus", 409);
+    if (!meal.teams.includes(team.id)) return fail("Ton équipe n'est pas prévue pour ce repas.", 403);
+    if (!svcsOf(meal, team.id).includes(svc)) return fail("Ce service n'existe plus", 409);
+    if (meal.locked && !isAdmin) return fail('Ce repas est verrouillé.', 423);
+    const past = isPast(meal);
+    if (past && !isAdmin) return fail('Ce repas est passé.', 409);
+    if (b.restaurantId !== meal.restaurantId) return fail('Le restaurant vient de changer : refais ton choix.', 409);
+    const key = this.key(orderKey(meal.id, team.id, svc)), old = await this.st.get(key);
+    if ((old?.updatedAt || 0) !== (b.base || 0)) return fail("Cette commande vient d'être modifiée ailleurs.", 409);
+    // L'heure limite est indicative : seul le verrou posé par l'admin bloque les équipes.
+    // Remise à zéro : la commande disparaît, l'équipe repasse « à commander ».
+    if (b.reset === true) {
+      await this.st.delete(key);
+      return json(await this.teamState(team));
+    }
+    const had = (f) => !!old && !isStale(old, meal) && old.lines.some(f), lines = [];
+    for (const l of (Array.isArray(b.lines) ? b.lines : []).slice(0, 100)) {
+      const qty = Math.floor(Number(l.qty));
+      if (!(qty >= 1 && qty <= 99)) continue;
+      const line = l.free ? { free: text(l.free, 120), qty } : { item: String(l.item), opts: l.opts || {}, qty };
+      if (l.free && !line.free) continue;
+      // Texte libre seulement si le restaurant n'a pas de carte : sinon le prix du catalogue doit s'appliquer.
+      if (line.free && visibleMenu(r, meal).length && !had((x) => x.free === line.free)) return fail('Choisis les plats dans la carte.', 409);
+      const pb = problem(line, r, meal, past);
+      if (pb) return fail(`${label(line, r)} : ${pb}`, 409);
+      if (!line.free) {
+        const item = findItem(r, line.item);
+        if (!item || (item.hidden && !had((x) => x.item === line.item))) return fail(`${label(line, r)} : plus à la carte`, 409);
+        line.name = label(line, r);
+      }
+      lines.push(line);
+    }
+    const people = Math.min(99, Math.max(0, Math.floor(Number(b.people) || 0)));
+    if (lines.length && !people) return fail('Indique combien vous êtes');
+    if (people && !lines.length) return fail('Choisis au moins un plat');
+    // chefAt : dernière validation par l'équipe elle-même. Les ajouts de l'organisateur (boissons, desserts…) ne la changent pas.
+    const chefAt = isAdmin ? old?.chefAt ?? null : Date.now();
+    await this.st.put(key, { lines, people, note: text(b.note, 500), restaurantId: meal.restaurantId, updatedAt: Math.max(Date.now(), (old?.updatedAt || 0) + 1), ...(chefAt ? { chefAt } : {}) });
+    return json(await this.teamState(team));
+  }
+}
+
 export class Store extends DurableObject {
-  async config() {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(() => this.upgrade());
+  }
+  // Ancienne base à un seul événement : elle devient le premier événement de la liste, sans rien perdre.
+  // Les nouvelles clés sont écrites avant que les anciennes soient effacées.
+  async upgrade() {
+    const st = this.ctx.storage;
+    if (await st.get('events')) return;
+    const ids = [];
+    if (await st.get('config')) {
+      const c = await this.legacyConfig(), id = newEvId(), ev = new Ev(this, id);
+      c.event = { ...c.event, lang: c.event?.lang || 'fr' };
+      for (const prefix of ['order:', 'backup:']) for (const [k, v] of await st.list({ prefix })) await st.put(ev.key(k), v);
+      await st.put(ev.key('config'), c);
+      for (const s of c.services) await st.put('tok:' + s.token, id);
+      ids.push(id);
+    }
+    await st.put('events', ids);
+    for (const prefix of ['order:', 'backup:']) for (const k of (await st.list({ prefix })).keys()) await st.delete(k);
+    await st.delete('config');
+  }
+  // Lecture de l'ancienne base, avec ses mises à jour successives (formats v1 à v4).
+  async legacyConfig() {
     let c = await this.ctx.storage.get('config');
     if (c?.v !== 5) {
       const v = c?.v || 0;
-      if (c) await this.ctx.storage.put('backup:v' + v, c);
-      c = migrate(c || seed());
+      await this.ctx.storage.put('backup:v' + v, c);
+      c = migrate(c);
       if (v < 3) c = applyMcdo(c); // déjà importés ensuite : ne pas écraser les retouches faites dans l'admin
       if (v < 4) c = applyBertrand(c);
       // Avant la v5, une équipe seule au service 2 commandait sous la clé du service 1.
@@ -108,84 +318,101 @@ export class Store extends DurableObject {
         const o = await this.ctx.storage.get(orderKey(m.id, t, 1));
         if (o && !(await this.ctx.storage.get(orderKey(m.id, t, 2)))) { await this.ctx.storage.put(orderKey(m.id, t, 2), o); await this.ctx.storage.delete(orderKey(m.id, t, 1)); }
       }
-      await this.ctx.storage.put('config', c);
     }
-    if (c.contact && !('first' in c.contact)) { c.contact = cleanContact(c.contact); await this.ctx.storage.put('config', c); }
+    if (c.contact && !('first' in c.contact)) c.contact = cleanContact(c.contact);
     return c;
   }
-  async state() {
-    const config = await this.config();
-    const orders = Object.fromEntries([...(await this.ctx.storage.list({ prefix: 'order:' }))].map(([k, v]) => [k.slice(6), v]));
-    const archives = [...(await this.ctx.storage.list({ prefix: 'archive:' })).values()];
-    return { ...config, orders, archives };
-  }
-  // Ce qu'une équipe a le droit de voir : ses services (restaurant, heure…), ses commandes, rien d'autre.
-  async teamState(team) {
-    const c = await this.config(), orders = {}, meals = [];
-    for (const m of c.meals) {
-      const svcs = svcsOf(m, team.id).map((n) => ({ svc: n, ...m.services[n - 1] })).filter((s) => c.restaurants.some((r) => r.id === s.restaurantId));
-      if (!svcs.length) continue;
-      for (const s of svcs) { const o = await this.ctx.storage.get(orderKey(m.id, team.id, s.svc)); if (o) orders[`${m.id}:${s.svc}`] = o; }
-      meals.push({ id: m.id, date: m.date, slot: m.slot, locked: m.locked, svcs });
+  async ids() { return (await this.ctx.storage.get('events')) || []; }
+  async ev(id) { return (await this.ids()).includes(id) ? new Ev(this, id) : null; }
+  // Liste des événements pour l'accueil de la console : les prochains d'abord, puis les terminés.
+  async events() {
+    const out = [];
+    for (const id of await this.ids()) {
+      const ev = new Ev(this, id), c = await ev.config();
+      if (!c) continue;
+      const orders = (await ev.list('order:')).filter(([, o]) => o.lines?.length).length;
+      out.push({ id, ...Object.fromEntries(['name', 'prod', 'dates', 'place', 'logo', 'logoInv', 'color', 'lang'].map((k) => [k, c.event?.[k] ?? ''])),
+        first: firstDay(c), last: lastDay(c), closed: c.closed || null, teams: c.services.length, meals: c.meals.length, orders });
     }
-    return { team: { id: team.id, name: team.name, chef: team.chef || null }, event: c.event, contact: c.contact, orders, meals,
-      restaurants: c.restaurants.filter((r) => meals.some((m) => m.svcs.some((s) => s.restaurantId === r.id))) };
+    const t = todayParis(), done = (e) => !!e.closed || e.last < t;
+    return out.sort((a, z) => done(a) - done(z) || (done(a) ? z.last.localeCompare(a.last) : a.first.localeCompare(z.first)));
+  }
+  // Nouvel événement. Avec « from » : reprend production, contact, équipes (nouveaux liens, sans chefs) et restaurants d'un autre.
+  async createEvent(b) {
+    const name = text(b?.name, 200), lang = LANGS.includes(b?.lang) ? b.lang : 'fr';
+    const days = [...new Set(Array.isArray(b?.days) ? b.days : [])].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d))).sort().slice(0, 60);
+    const slots = ['midi', 'soir'].filter((s) => (Array.isArray(b?.slots) ? b.slots : []).includes(s));
+    if (!name) return fail("Indique le nom de l'événement.");
+    if (!days.length || !slots.length) return fail('Choisis au moins un jour et un repas.');
+    const base = b.from ? await (await this.ev(b.from))?.config() : null;
+    const services = (base?.services || []).map((s) => ({ id: s.id, name: s.name, token: newToken() }));
+    // Restaurants repris tels quels, sauf les ruptures du moment.
+    const restaurants = structuredClone(base?.restaurants || []);
+    for (const r of restaurants) { for (const s of r.sections || []) for (const i of s.items || []) i.out = false; for (const g of r.groups || []) for (const ch of g.choices || []) ch.out = false; }
+    const event = { prod: base?.event?.prod || '', name, dates: text(b.dates, 200), place: base?.event?.place || '', address: base?.event?.address || '',
+      logo: base?.event?.logo || '', color: base?.event?.color || '', logoInv: !!base?.event?.logoInv, lang };
+    const teams = services.map((s) => s.id);
+    const c = { v: 5, rev: 1, services, restaurants, event, contact: cleanContact(base?.contact), meals: days.flatMap((d) => slots.map((s) => blankMeal(d, s, teams))) };
+    const id = newEvId(), ev = new Ev(this, id);
+    await this.ctx.storage.put(ev.key('config'), c);
+    await ev.reindex([], services);
+    await this.ctx.storage.put('events', [...(await this.ids()), id]);
+    await this.schedule();
+    return json({ id });
   }
 
-  // ---------- Données personnelles ----------
-  // Efface noms, téléphones et remarques ; garde repas, restaurants, quantités et montants pour les archives.
-  async purge() {
-    const c = await this.config();
-    for (const s of c.services) delete s.chef; // les liens restent : ils affichent « événement terminé »
-    c.contact = cleanContact();
-    c.closed = Date.now(); c.rev++;
-    await this.ctx.storage.put('config', c);
-    for (const [k, o] of await this.ctx.storage.list({ prefix: 'order:' })) if (o.note) await this.ctx.storage.put(k, { ...o, note: '' });
-    for (const prefix of ['backup:', 'tries:']) for (const k of (await this.ctx.storage.list({ prefix })).keys()) await this.ctx.storage.delete(k);
-    await this.ctx.storage.deleteAlarm();
-  }
-  async schedule(c) {
-    const at = !c.closed && purgeAt(c);
+  // ---------- Effacement automatique des données personnelles ----------
+  // Une seule alarme : la prochaine échéance parmi les événements en cours.
+  async schedule() {
+    let at = null;
+    for (const id of await this.ids()) { const c = await new Ev(this, id).config(), t = c && !c.closed && purgeAt(c); if (t && (!at || t < at)) at = t; }
     if (at) await this.ctx.storage.setAlarm(at); else await this.ctx.storage.deleteAlarm();
   }
   async alarm() {
-    const c = await this.config(), at = purgeAt(c);
-    if (c.closed || !at) return;
-    if (Date.now() >= at) await this.purge(); else await this.ctx.storage.setAlarm(at);
+    for (const id of await this.ids()) {
+      const ev = new Ev(this, id), c = await ev.config(), t = c && !c.closed && purgeAt(c);
+      if (t && Date.now() >= t) await ev.purge();
+    }
+    for (const [k, x] of await this.ctx.storage.list({ prefix: 'tries:' })) if (Date.now() - (x.at || 0) > DAY) await this.ctx.storage.delete(k);
+    await this.schedule();
   }
 
   // Routes des chefs d'équipe (lien secret dans l'en-tête x-team-token).
   async chef(req, p, route) {
     const token = req.headers.get('x-team-token') || '';
-    const team = token.length >= 32 && (await this.config()).services.find((s) => s.token === token);
+    const id = /^[0-9a-f]{48}$/.test(token) && (await this.ctx.storage.get('tok:' + token)), ev = id && (await this.ev(id));
+    const c = ev && (await ev.config()), team = c?.services.find((s) => s.token === token);
     if (!team) return fail("Ce lien n'est plus valable. Demande le lien de ton équipe à l'organisateur.", 403);
-    if ((await this.config()).closed) return fail("Cet événement est terminé. Merci et à bientôt !", 410);
-    if (route === 'GET /api/chef/state') return json(await this.teamState(team));
-    if (route === 'PUT /api/chef/order') return this.saveOrder(await req.json(), team, false);
+    if (c.closed) return fail("Cet événement est terminé. Merci et à bientôt !", 410);
+    if (route === 'GET /api/chef/state') return json(await ev.teamState(team));
+    if (route === 'PUT /api/chef/order') return ev.saveOrder(await req.json(), team, false);
     if (route === 'PUT /api/chef/profile') {
       const chef = cleanChef(await req.json());
       if (!chef) return fail('Indique ton prénom, ton nom et un numéro de téléphone valable.');
-      const c = await this.config(), t = c.services.find((s) => s.id === team.id);
+      const cur = await ev.config(), t = cur.services.find((s) => s.id === team.id);
       t.chef = chef; // sans changer la révision : l'admin ouvert ailleurs peut continuer
-      await this.ctx.storage.put('config', c);
-      return json(await this.teamState(t));
+      await this.ctx.storage.put(ev.key('config'), cur);
+      return json(await ev.teamState(t));
     }
     return fail('Introuvable', 404);
   }
 
   async fetch(req) { return inLang(await this.handle(req), req.headers.get('x-lang')); }
   async handle(req) {
-    if (!this.planned) { this.planned = true; await this.schedule(await this.config()); }
-    const { pathname: p } = new URL(req.url);
+    if (!this.planned) { this.planned = true; await this.schedule(); }
+    const url = new URL(req.url), p = url.pathname;
     const route = `${req.method} ${p}`;
     if (p.startsWith('/api/chef/')) return this.chef(req, p, route);
     if (req.method === 'GET' && p.startsWith('/api/photo/')) {
       const f = await this.ctx.storage.get('photo:' + p.slice(11));
       return f ? new Response(f.data, { headers: { 'content-type': f.type, 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=86400' } }) : fail('Introuvable', 404);
     }
-    // Page des mentions légales : l'organisateur de l'événement en cours (nom seul, jamais le téléphone).
+    // Page des mentions légales : l'organisateur d'un événement (nom seul, jamais le téléphone).
+    // ?e=<événement> depuis la page d'une équipe ; sinon l'événement en cours ou le prochain.
     if (route === 'GET /api/public/info') {
-      const c = await this.config();
+      const list = await this.events(), e = list.find((x) => x.id === url.searchParams.get('e')) || list[0];
+      const c = e && (await new Ev(this, e.id).config());
+      if (!c) return json({});
       const brand = { prod: c.event?.prod || '', logo: c.event?.logo || '', logoInv: !!c.event?.logoInv, color: c.event?.color || '' };
       return json(c.closed ? brand : { ...brand, event: c.event?.name || '', organizer: [c.contact?.first, c.contact?.last].filter(Boolean).join(' '), role: c.contact?.role || '', roleId: c.contact?.roleId || '' });
     }
@@ -232,38 +459,8 @@ export class Store extends DurableObject {
       await this.ctx.storage.delete(sid);
       return json({ ok: true }, 200, { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
     }
-    if (route === 'GET /api/admin/state') return json(await this.state());
-    if (route === 'PUT /api/admin/config') return this.saveConfig(await req.json());
-    if (route === 'POST /api/admin/restore') return this.restore(await req.json().catch(() => null));
-    if (route === 'POST /api/admin/close') {
-      // Résumé chiffré de l'édition (sans donnée personnelle), gardé pour comparer avec les suivantes.
-      const b = await req.json().catch(() => ({})), s = b?.summary;
-      if (s && typeof s === 'object' && JSON.stringify(s).length < 4000) {
-        const num = (v) => (Number.isFinite(+v) ? Math.round(+v) : 0);
-        await this.ctx.storage.put('archive:' + Date.now(), { closed: Date.now(), name: text(s.name, 200), prod: text(s.prod, 200), dates: text(s.dates, 200), year: text(s.year, 4),
-          people: num(s.people), cost: num(s.cost), avg: num(s.avg), days: num(s.days), meals: num(s.meals), teams: num(s.teams), onTime: s.onTime == null ? null : num(s.onTime) });
-      }
-      await this.purge(); return json(await this.state());
-    }
-    if (route === 'POST /api/admin/reopen') {
-      const c = await this.config();
-      if (purgeAt(c) <= Date.now()) return fail('Ajoute d’abord des jours de repas à venir : sinon les données seraient effacées aussitôt.', 409);
-      delete c.closed; c.rev++;
-      await this.ctx.storage.put('config', c); await this.schedule(c);
-      return json(await this.state());
-    }
-    const [, id, what] = p.match(/^\/api\/admin\/team\/([^/]+)\/(state|order|token)$/) || [];
-    if (id) {
-      const c = await this.config(), team = c.services.find((s) => s.id === id);
-      if (!team) return fail("Cette équipe n'existe plus", 404);
-      if (req.method === 'GET' && what === 'state') return json(await this.teamState(team));
-      if (req.method === 'PUT' && what === 'order') return this.saveOrder(await req.json(), team, true);
-      if (req.method === 'POST' && what === 'token') {
-        team.token = newToken(); c.rev++;
-        await this.ctx.storage.put('config', c);
-        return json(await this.state());
-      }
-    }
+    if (route === 'GET /api/admin/events') return json(await this.events());
+    if (route === 'POST /api/admin/events') return this.createEvent(await req.json().catch(() => null));
     if (route === 'POST /api/admin/photo') {
       const type = req.headers.get('content-type');
       if (!TYPES.includes(type)) return fail('Format non accepté : photo ou PDF uniquement');
@@ -273,126 +470,53 @@ export class Store extends DurableObject {
       await this.ctx.storage.put('photo:' + pid, { type, data });
       return json({ id: pid, type });
     }
-    return fail('Introuvable', 404);
-  }
-  // restore : rechargement d'une sauvegarde. Les liens secrets et fiches des chefs viennent alors du fichier,
-  // et l'état actuel est entièrement remplacé (pas de contrôle de révision ni d'articles déjà commandés).
-  async saveConfig(b, restore = false) {
-    const cur = await this.state();
-    if (!restore && b.rev !== cur.rev) return fail("L'admin a été modifié ailleurs : la page a été rechargée, refais ta modification.", 409);
-    if (![b.services, b.meals, b.restaurants].every(Array.isArray) || !b.event || !b.contact) return fail('Données invalides');
-    if (!b.meals.length) return fail('Garde au moins un jour.');
-    if (b.meals.some((m) => !/^\d{4}-\d\d-\d\d$/.test(m.date) || Number.isNaN(Date.parse(m.date)) || !['midi', 'soir'].includes(m.slot) || m.id !== `${m.date}-${m.slot}`)
-      || new Set(b.meals.map((m) => m.id)).size !== b.meals.length) return fail('Date invalide ou en double.');
-    // Les liens secrets sont gérés ici uniquement : jamais repris de ce qu'envoie la page.
-    const services = b.services.map((s) => {
-      const old = cur.services.find((x) => x.id === s.id), chef = restore ? (s.chef ? cleanChef(s.chef) : null) : 'chef' in s ? cleanChef(s.chef) : old?.chef || null;
-      const token = restore && /^[0-9a-f]{48}$/.test(s.token || '') ? s.token : old?.token || newToken();
-      return { id: String(s.id), name: text(s.name, 60), token, ...(chef ? { chef } : {}) };
-    });
-    const ids = new Set(services.map((s) => s.id)), all = services.map((s) => s.id);
-    // Une commande d'un service retiré à une équipe est gardée, mais n'est plus comptée.
-    const meals = b.meals.map((x) => {
-      const m = migrateMeal(x, all), teams = [...new Set(m.teams || [])].filter((t) => ids.has(t));
-      const svcs = (Array.isArray(m.services) ? m.services : []).slice(0, MAX_SVC).map(cleanSvc);
-      if (!svcs.length) svcs.push(cleanSvc());
-      // Services de chaque équipe, en liste ; le service 1 seul est la valeur par défaut, non stockée.
-      const assign = {};
-      for (const t of teams) { const a = assigned({ ...m, services: svcs }, t); if (a.join() !== '1') assign[t] = a; }
-      return { id: m.id, date: m.date, slot: m.slot, locked: !!m.locked, teams, assign, services: svcs };
-    }).sort((a, z) => (a.id < z.id ? -1 : 1));
-    // Un article déjà commandé ne peut qu'être masqué : le supprimer fausserait la compta.
-    if (!restore) for (const [k, o] of Object.entries(cur.orders)) {
-      const { mealId, teamId: t, svc } = parseOrderId(k), om = cur.meals.find((m) => m.id === mealId), v = om && svcView(om, svc);
-      if (!ids.has(t) || !v || isStale(o, v)) continue;
-      const was = cur.restaurants.find((r) => r.id === o.restaurantId), now = b.restaurants.find((r) => r.id === o.restaurantId);
-      const lost = o.lines.find((l) => l.item && findItem(was, l.item) && !findItem(now, l.item));
-      if (lost) return fail(`« ${label(lost, was)} » a déjà été commandé : masque-le au lieu de le supprimer.`, 409);
+    // Routes d'un événement : /api/admin/e/<événement>/…
+    const [, eid, rest = ''] = p.match(/^\/api\/admin\/e\/([\w-]+)(\/.*)?$/) || [];
+    if (!eid) return fail('Introuvable', 404);
+    const ev = await this.ev(eid);
+    if (!ev) return fail("Cet événement n'existe plus", 404);
+    const r = `${req.method} ${rest}`;
+    if (r === 'DELETE ') {
+      await ev.remove();
+      await this.ctx.storage.put('events', (await this.ids()).filter((x) => x !== ev.id));
+      await this.schedule();
+      return json(await this.events());
     }
-    const event = Object.fromEntries(['prod', 'name', 'dates', 'place', 'address'].map((k) => [k, text(b.event[k], 200)]));
-    // Marque de la production : logo (image déjà envoyée) et couleur dominante.
-    event.logo = /^[0-9a-f-]{36}$/.test(b.event.logo || '') ? b.event.logo : '';
-    event.color = /^#[0-9a-f]{6}$/i.test(b.event.color || '') ? b.event.color.toLowerCase() : '';
-    event.logoInv = !!b.event.logoInv; // logo foncé : affiché en blanc sur fond sombre
-    const contact = cleanContact(b.contact);
-    const closed = restore ? (Number.isFinite(b.closed) ? b.closed : null) : cur.closed;
-    const next = { v: 5, rev: cur.rev + 1, services, meals, restaurants: b.restaurants, event, contact, ...(closed ? { closed } : {}) };
-    if (restore) return next;
-    await this.ctx.storage.put('config', next); await this.schedule(next);
-    return json(await this.state());
-  }
-  // ---------- Restauration d'une sauvegarde ----------
-  // Remplace tout : réglages, liens des équipes, commandes. Les photos du fichier sont rechargées, les résumés d'archives ajoutés.
-  async restore(d) {
-    const s = d?.state;
-    if (!s || s.v !== 5 || !s.orders || typeof s.orders !== 'object') return fail('Ce fichier n’est pas une sauvegarde valide.');
-    const next = await this.saveConfig(s, true);
-    if (next instanceof Response) return next;
-    const st = this.ctx.storage;
-    // Filet de sécurité : l'état remplacé reste stocké (effacé à la clôture, comme les autres sauvegardes internes).
-    try { await st.put('backup:restore-' + Date.now(), await this.state()); } catch { /* trop volumineux : on continue sans */ }
-    for (const [id, f] of Object.entries(d.photos || {})) {
-      if (!/^[0-9a-f-]{36}$/.test(id) || !TYPES.includes(f?.type) || typeof f.data !== 'string') continue;
-      const data = Uint8Array.from(atob(f.data), (ch) => ch.charCodeAt(0));
-      if (data.length <= MAX_FILE) await st.put('photo:' + id, { type: f.type, data });
-    }
-    for (const k of (await st.list({ prefix: 'order:' })).keys()) await st.delete(k);
-    for (const [k, o] of Object.entries(s.orders)) {
-      if (!/^[\w-]+:[\w-]+(:\d+)?$/.test(k) || !o || !Array.isArray(o.lines)) continue;
-      const num = (v) => (Number.isFinite(v) ? v : 0);
-      await st.put('order:' + k, { lines: o.lines.slice(0, 100), people: num(o.people), note: text(o.note, 500), restaurantId: String(o.restaurantId || ''),
-        updatedAt: num(o.updatedAt), ...(Number.isFinite(o.chefAt) ? { chefAt: o.chefAt } : {}) });
-    }
-    const known = new Set([...(await st.list({ prefix: 'archive:' })).values()].map((a) => a.closed));
-    for (const a of Array.isArray(s.archives) ? s.archives : []) if (a && Number.isFinite(a.closed) && !known.has(a.closed)) await st.put('archive:' + a.closed, a);
-    await st.put('config', next); await this.schedule(next);
-    return json(await this.state());
-  }
-  // ---------- Commandes ----------
-  async saveOrder(b, team, isAdmin) {
-    const c = await this.config();
-    // « meal » est le service commandé, vu comme un repas : restaurant, heure, heure limite propres.
-    const svc = Math.max(1, Math.floor(Number(b.svc)) || 1), found = c.meals.find((m) => m.id === b.mealId), meal = found && svcView(found, svc);
-    const r = meal && c.restaurants.find((x) => x.id === meal.restaurantId);
-    if (!r) return fail("Ce repas n'existe plus", 409);
-    if (!meal.teams.includes(team.id)) return fail("Ton équipe n'est pas prévue pour ce repas.", 403);
-    if (!svcsOf(meal, team.id).includes(svc)) return fail("Ce service n'existe plus", 409);
-    if (meal.locked && !isAdmin) return fail('Ce repas est verrouillé.', 423);
-    const past = isPast(meal);
-    if (past && !isAdmin) return fail('Ce repas est passé.', 409);
-    if (b.restaurantId !== meal.restaurantId) return fail('Le restaurant vient de changer : refais ton choix.', 409);
-    const key = orderKey(meal.id, team.id, svc), old = await this.ctx.storage.get(key);
-    if ((old?.updatedAt || 0) !== (b.base || 0)) return fail("Cette commande vient d'être modifiée ailleurs.", 409);
-    // L'heure limite est indicative : seul le verrou posé par l'admin bloque les équipes.
-    // Remise à zéro : la commande disparaît, l'équipe repasse « à commander ».
-    if (b.reset === true) {
-      await this.ctx.storage.delete(key);
-      return json(await this.teamState(team));
-    }
-    const had = (f) => !!old && !isStale(old, meal) && old.lines.some(f), lines = [];
-    for (const l of (Array.isArray(b.lines) ? b.lines : []).slice(0, 100)) {
-      const qty = Math.floor(Number(l.qty));
-      if (!(qty >= 1 && qty <= 99)) continue;
-      const line = l.free ? { free: text(l.free, 120), qty } : { item: String(l.item), opts: l.opts || {}, qty };
-      if (l.free && !line.free) continue;
-      // Texte libre seulement si le restaurant n'a pas de carte : sinon le prix du catalogue doit s'appliquer.
-      if (line.free && visibleMenu(r, meal).length && !had((x) => x.free === line.free)) return fail('Choisis les plats dans la carte.', 409);
-      const pb = problem(line, r, meal, past);
-      if (pb) return fail(`${label(line, r)} : ${pb}`, 409);
-      if (!line.free) {
-        const item = findItem(r, line.item);
-        if (!item || (item.hidden && !had((x) => x.item === line.item))) return fail(`${label(line, r)} : plus à la carte`, 409);
-        line.name = label(line, r);
+    if (r === 'GET /state') return json(await ev.state());
+    if (r === 'PUT /config') return ev.saveConfig(await req.json());
+    if (r === 'POST /restore') return ev.restore(await req.json().catch(() => null));
+    if (r === 'POST /close') {
+      // Résumé chiffré de l'édition (sans donnée personnelle), gardé pour comparer avec les suivantes.
+      const b = await req.json().catch(() => ({})), s = b?.summary;
+      if (s && typeof s === 'object' && JSON.stringify(s).length < 4000) {
+        const num = (v) => (Number.isFinite(+v) ? Math.round(+v) : 0);
+        await this.ctx.storage.put('archive:' + Date.now(), { closed: Date.now(), eventId: ev.id, name: text(s.name, 200), prod: text(s.prod, 200), dates: text(s.dates, 200), year: text(s.year, 4),
+          people: num(s.people), cost: num(s.cost), avg: num(s.avg), days: num(s.days), meals: num(s.meals), teams: num(s.teams), onTime: s.onTime == null ? null : num(s.onTime) });
       }
-      lines.push(line);
+      await ev.purge(); await this.schedule(); return json(await ev.state());
     }
-    const people = Math.min(99, Math.max(0, Math.floor(Number(b.people) || 0)));
-    if (lines.length && !people) return fail('Indique combien vous êtes');
-    if (people && !lines.length) return fail('Choisis au moins un plat');
-    // chefAt : dernière validation par l'équipe elle-même. Les ajouts de l'organisateur (boissons, desserts…) ne la changent pas.
-    const chefAt = isAdmin ? old?.chefAt ?? null : Date.now();
-    await this.ctx.storage.put(key, { lines, people, note: text(b.note, 500), restaurantId: meal.restaurantId, updatedAt: Math.max(Date.now(), (old?.updatedAt || 0) + 1), ...(chefAt ? { chefAt } : {}) });
-    return json(await this.teamState(team));
+    if (r === 'POST /reopen') {
+      const c = await ev.config();
+      if (purgeAt(c) <= Date.now()) return fail('Ajoute d’abord des jours de repas à venir : sinon les données seraient effacées aussitôt.', 409);
+      delete c.closed; c.rev++;
+      await this.ctx.storage.put(ev.key('config'), c); await this.schedule();
+      return json(await ev.state());
+    }
+    const [, id, what] = rest.match(/^\/team\/([^/]+)\/(state|order|token)$/) || [];
+    if (id) {
+      const c = await ev.config(), team = c.services.find((s) => s.id === id);
+      if (!team) return fail("Cette équipe n'existe plus", 404);
+      if (req.method === 'GET' && what === 'state') return json(await ev.teamState(team));
+      if (req.method === 'PUT' && what === 'order') return ev.saveOrder(await req.json(), team, true);
+      if (req.method === 'POST' && what === 'token') {
+        if (c.closed) return fail(CLOSED, 423);
+        const before = structuredClone(c.services);
+        team.token = newToken(); c.rev++;
+        await this.ctx.storage.put(ev.key('config'), c); await ev.reindex(before, c.services);
+        return json(await ev.state());
+      }
+    }
+    return fail('Introuvable', 404);
   }
 }
 

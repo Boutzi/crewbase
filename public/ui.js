@@ -111,7 +111,8 @@ export const logo = (onclick) => {
 // Pages sans données (accueil, mentions) : marque lue sur le serveur.
 export async function publicBrand() {
   try {
-    const d = await (await fetch('/api/public/info')).json();
+    const e = new URLSearchParams(location.search).get('e');
+    const d = await (await fetch('/api/public/info' + (e ? '?e=' + encodeURIComponent(e) : ''))).json();
     setBrand({ logo: d.logo, logoInv: d.logoInv, prod: d.prod, color: d.color });
     document.querySelectorAll('header.brand img').forEach((i) => { i.src = brand.logo; i.alt = brand.alt; i.classList.toggle('inv', brand.inv); });
     return d;
@@ -120,8 +121,12 @@ export async function publicBrand() {
 
 // ---------- Footer de toutes les pages ----------
 // Rappelé après un changement de langue : le pied de page est alors remplacé.
+// Page d'une équipe : le lien des mentions légales désigne son événement (organisateur affiché).
+let legalEvent = '';
+export const setLegalEvent = (id) => { if (id !== legalEvent) { legalEvent = id || ''; footer(); } };
 export function footer() {
-  const foot = h('footer', { class: 'foot' }, '© ' + new Date().getFullYear() + ' Joseph Girardi · ', h('a', { href: tr('/legal', '/legal?lang=en') }, tr('Mentions légales et confidentialité', 'Legal notice & privacy')));
+  const q = [legalEvent && 'e=' + encodeURIComponent(legalEvent), tr('', 'lang=en')].filter(Boolean).join('&');
+  const foot = h('footer', { class: 'foot' }, '© ' + new Date().getFullYear() + ' Joseph Girardi · ', h('a', { href: '/legal' + (q ? '?' + q : '') }, tr('Mentions légales et confidentialité', 'Legal notice & privacy')));
   document.querySelector('body > footer.foot')?.remove();
   document.body.append(foot);
 }

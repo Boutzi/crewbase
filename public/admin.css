@@ -149,3 +149,10 @@ dialog.qr button.qclose svg{width:26px;height:26px}
 .hint{font-size:13px;margin:8px 0 0}
 .login .langseg{margin:0 auto 14px;max-width:320px}
 .langseg button{white-space:nowrap}
+/* Accueil : liste des événements */
+.top button.ttl{background:none;border:0;border-left:1px solid var(--line);border-radius:0;padding:0 0 0 12px;text-align:left;color:inherit;font:inherit;cursor:pointer;min-width:0}
+h3.sect{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:22px 4px 8px}
+.evrow .evopen{flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer;display:grid;gap:2px}
+.evrow .chipsline i.green{color:var(--ok,#0f7a43)}.evrow .chipsline i.off{opacity:.7}
+.rowarn{margin-bottom:12px}
+body.ro .savebar,body.ro .addrow,body.ro .dashed{display:none!important}

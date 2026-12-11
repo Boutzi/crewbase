@@ -89,7 +89,7 @@ const delta = (now, before, was, cost = true) => {
 export function bilanHtml(S, archives = []) {
   const s = stats(S), color = S.event.color || '#0c1cd4', o = location.origin;
   const logo = S.event.logo ? `${o}/api/photo/${S.event.logo}` : `${o}/logo_arkane_media.webp`;
-  const prev = archives.filter((a) => a.name !== S.event.name || a.year !== summary(S).year).sort((a, b) => (b.closed || 0) - (a.closed || 0))[0];
+  const prev = archives.filter((a) => a.eventId !== S.id && (a.name !== S.event.name || a.year !== summary(S).year)).sort((a, b) => (b.closed || 0) - (a.closed || 0))[0];
   const bar = (v, max) => `<i style="width:${max ? Math.max(2, Math.round((100 * v) / max)) : 0}%"></i>`;
   const maxT = Math.max(...s.teams.map((t) => t.cost), 0), maxD = Math.max(...s.days.map((d) => d.people), 0), maxR = Math.max(...s.rests.map((r) => r.cost), 0);
   const kpi = (label, value, extra = '') => `<div class="kpi"><span>${label}</span><b>${value}</b>${extra}</div>`;

@@ -146,7 +146,7 @@ main.legal .switch{float:right;font-size:14px;margin-top:14px}
 </ul>
 <p>These are strictly necessary for the service to work: they do not require consent. No advertising, audience measurement or social network cookies are used.</p>
 </div>
-</main><script type="module">import { footer, publicBrand } from "/ui.js"; import { setLang, roleEntry } from "/shared.js";
+</main><script type="module">import { footer, publicBrand, setLegalEvent } from "/ui.js"; import { setLang, roleEntry } from "/shared.js";
 // Langue : ?lang=en, sinon celle choisie sur la page de l'équipe. Les ancres #confidentialite… suivent la langue.
 const q = new URLSearchParams(location.search).get('lang');
 let saved = null; try { saved = JSON.parse(localStorage.getItem('lang')); } catch {}
@@ -155,6 +155,10 @@ document.documentElement.lang = en ? 'en' : 'fr';
 document.getElementById('fr').hidden = en; document.getElementById('en').hidden = !en;
 if (en && location.hash && document.getElementById(location.hash.slice(1) + '-en')) document.getElementById(location.hash.slice(1) + '-en').scrollIntoView();
 document.title = en ? 'Legal notice and privacy' : 'Mentions légales et confidentialité';
+// ?e=<événement> : l'organisateur affiché est celui de l'événement de l'équipe ; gardé en changeant de langue.
+const ev = new URLSearchParams(location.search).get('e') || '';
+if (ev) document.querySelectorAll('a.switch').forEach((a) => (a.href = a.getAttribute('href') + '&e=' + encodeURIComponent(ev)));
+setLegalEvent(ev);
 footer();
 try {
   const d = await publicBrand();

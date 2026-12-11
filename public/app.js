@@ -1,11 +1,12 @@
-import { h, toast, api, ls, openModal, stepper, svg, ICONS, logo, footer, setBrand } from './ui.js';
+import { h, toast, api, ls, openModal, stepper, svg, ICONS, logo, footer, setBrand, setLegalEvent } from './ui.js';
 import * as X from './shared.js';
 
 const root = document.getElementById('app');
-// /e#<token> pour une équipe ; /e#admin=<équipe> quand l'admin (connecté) modifie à sa place.
+// /e#<token> pour une équipe ; /e#admin=<événement>/<équipe> quand l'admin (connecté) modifie à sa place.
 const hash = location.hash.slice(1);
 const admin = hash.startsWith('admin=') ? hash.slice(6) : null;
-const call = (path, o = {}) => api((admin ? `admin/team/${encodeURIComponent(admin)}/` : 'chef/') + path, { ...o, headers: admin ? {} : { 'x-team-token': hash, 'x-lang': X.getLang() } });
+const [adminEv, adminTeam] = (admin || '').split('/');
+const call = (path, o = {}) => api((admin ? `admin/e/${encodeURIComponent(adminEv)}/team/${encodeURIComponent(adminTeam || '')}/` : 'chef/') + path, { ...o, headers: admin ? {} : { 'x-team-token': hash, 'x-lang': X.getLang() } });
 const tr = X.tr;
 // Langue : choisie par le chef à sa première visite (gardée dans sa fiche et sur l'appareil). L'admin garde celle de sa console.
 // Avant tout choix (écran d'erreur, chargement) : la langue du téléphone.
@@ -75,6 +76,7 @@ addEventListener('hashchange', () => location.reload());
 function setData(data) {
   const was = slotId && S && slot() ? status(slot()).readonly : null;
   S = data;
+  if (!admin) setLegalEvent(S.eventId);
   // Fiche déjà remplie : sa langue fait foi (les fiches d'avant le choix de langue étaient en français).
   if (!admin && S.team.chef && X.getLang() !== (S.team.chef.lang || 'fr')) useLang(S.team.chef.lang || 'fr');
   if (S.team.chef) langChosen = true;
@@ -262,7 +264,8 @@ function langView() {
   return [topbar(null, S.event.name || 'Repas · Meals', S.team.name),
     h('section', { class: 'hello' }, h('div', {}, h('span', {}, 'Bienvenue · Welcome'), h('h1', {}, S.team.name))),
     h('section', { class: 'card langpick' }, h('h2', {}, 'Choisis ta langue · Choose your language'),
-      LANGS.map(([l, flag, name]) => h('button', { class: 'wide big', onclick: () => { useLang(l); render(); scrollTo(0, 0); } }, h('span', { 'aria-hidden': 'true' }, flag), name)))];
+      // La langue de l'événement est proposée en premier.
+      (S.event.lang === 'en' ? [...LANGS].reverse() : LANGS).map(([l, flag, name]) => h('button', { class: 'wide big', onclick: () => { useLang(l); render(); scrollTo(0, 0); } }, h('span', { 'aria-hidden': 'true' }, flag), name)))];
 }
 function profileView() {
   const c = S.team.chef || {}, [c0, n0] = X.phoneSplit(c.phone), code = pf?.code ?? c0, num = pf?.num ?? n0;
@@ -369,7 +372,7 @@ function mealView(s) {
       m.mode ? h('p', { class: 'addr' }, I.pin(), tr('Repas apporté : ', 'Meal brought to: ') + S.event.place)
         : r.address && h('a', { class: 'addr', href: X.mapsUrl(r.name, r.address), target: '_blank', rel: 'noopener' }, I.pin(), h('span', {}, r.address), I.next()),
       m.info && h('p', { class: 'note' }, m.info)),
-    admin && m.locked && h('div', { class: 'lock' }, svg(ICONS.lock), h('div', {}, 'Repas verrouillé pour les équipes. Toi, tu peux modifier.')),
+    admin && m.locked && h('div', { class: 'lock' }, svg(ICONS.lock), h('div', {}, tr('Repas verrouillé pour les équipes. Toi, tu peux modifier.', 'Meal locked for the teams. You can still edit it.'))),
     deadlineBox(s),
     !readonly && redo && X.isStale(o, m) && h('div', { class: 'warn' }, tr('Le restaurant a changé : refais ton choix.', 'The restaurant has changed: please choose again.')),
     readonly ? frozen(s, r) : o && !editing ? done(s, o, r) : editor(s, r),
