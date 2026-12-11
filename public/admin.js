@@ -705,7 +705,7 @@ function backupCard() {
   const save = () => {
     try {
       const d = S, t = new Date(), p = (n) => String(n).padStart(2, '0');
-      download(`arkane-repas-sauvegarde-${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}-${p(t.getHours())}h${p(t.getMinutes())}.json`, JSON.stringify({ app: 'arkane-repas', savedAt: t.toISOString(), state: d }, null, 1), 'application/json');
+      download(`catering-sauvegarde-${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}-${p(t.getHours())}h${p(t.getMinutes())}.json`, JSON.stringify({ app: 'arkane-repas', savedAt: t.toISOString(), state: d }, null, 1), 'application/json');
     } catch (e) { toast(e.message); }
   };
   return h('div', { class: 'card' }, h('h3', {}, 'Sauvegarde'),

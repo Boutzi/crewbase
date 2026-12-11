@@ -1,4 +1,6 @@
 {
+  // Outil « Catering ». Ce nom technique fixe l'adresse workers.dev et le lien vers les données :
+  // le changer créerait un nouveau Worker vide, avec une autre adresse (les liens et QR codes distribués ne marcheraient plus).
   "name": "arkane-repas",
   "main": "src/worker.js",
   "compatibility_date": "2026-01-01",
