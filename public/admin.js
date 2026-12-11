@@ -397,7 +397,7 @@ function newRest() {
   });
 }
 function restList() {
-  return [h('div', { class: 'lockrow title' }, h('h1', {}, 'Restaurants'), h('button', { class: 'go small', onclick: newRest }, svg(I.plus), tr('Nouveau', 'New'))),
+  return [h('div', { class: 'lockrow title' }, h('h1', {}, 'Restaurants'), h('div', { class: 'acts' }, h('button', { class: 'small', onclick: () => importFrom('resto') }, tr('Importer', 'Import')), h('button', { class: 'go small', onclick: newRest }, svg(I.plus), tr('Nouveau', 'New')))),
     S.restaurants.length ? h('div', { class: 'card list' }, S.restaurants.map((x) => {
       const items = itemsOf(x).filter((i) => !i.hidden), out = items.filter((i) => i.out).length;
       const used = S.meals.filter((m) => m.services.some((s) => s.restaurantId === x.id)).length;
@@ -542,7 +542,7 @@ function dragTeam(e) {
 }
 function viewTeams() {
   const n = h('input', { placeholder: tr('Nom de la nouvelle équipe', 'New team name'), 'aria-label': tr("Nom de l'équipe", 'Team name'), oninput: (e) => e.stopPropagation() });
-  return [h('div', { class: 'lockrow title' }, h('h1', {}, tr('Équipes', 'Teams')), h('span', { class: 'mute' }, X.count(S.services.length, ['équipe', 'équipes'], ['team', 'teams']))),
+  return [h('div', { class: 'lockrow title' }, h('div', { class: 'sum' }, h('h1', {}, tr('Équipes', 'Teams')), h('span', { class: 'mute' }, X.count(S.services.length, ['équipe', 'équipes'], ['team', 'teams']))), h('button', { class: 'small', onclick: () => importFrom('equipes') }, tr('Importer', 'Import'))),
     h('form', { class: 'addrow', onsubmit: async (e) => {
       e.preventDefault();
       const v = n.value.trim(); if (!v) return;
@@ -886,6 +886,54 @@ function renderHome() {
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, page)].flat(Infinity).filter(Boolean));
   document.body.classList.remove('dirty', 'ro'); document.body.classList.add('app', 'home');
   document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');
+}
+
+// ---------- Import depuis un autre événement : restaurants (avec leurs cartes) ou équipes ----------
+// kind : 'resto' ou 'equipes'. Les équipes importées ont de nouveaux liens, sans chef.
+async function importFrom(kind) {
+  let list;
+  try { list = (await api('admin/events')).filter((e) => e.id !== EV); } catch (x) { return toast(x.message); }
+  if (!list.length) return toast(tr('Aucun autre événement', 'No other event'));
+  const isR = kind === 'resto';
+  dialog(isR ? tr('Importer des restaurants', 'Import restaurants') : tr('Importer des équipes', 'Import teams'), (close) => {
+    const box = h('div', { class: 'imp' }), picked = new Set();
+    let src = null;
+    const sel = h('select', { onchange: () => load(sel.value) }, h('option', { value: '' }, tr('Choisis un événement…', 'Choose an event…')),
+      list.map((e) => h('option', { value: e.id }, [e.name || tr('Sans nom', 'Untitled'), evDates(e)].filter(Boolean).join(' · '))));
+    const have = (x) => (isR ? S.restaurants : S.services).some((y) => y.name.trim().toLowerCase() === x.name.trim().toLowerCase());
+    const draw = () => {
+      const items = src ? (isR ? src.restaurants : src.services) : [];
+      box.replaceChildren(...(!src ? [] : !items.length ? [h('p', { class: 'mute' }, tr('Rien à importer dans cet événement.', 'Nothing to import from this event.'))]
+        : items.map((x) => h('label', { class: 'impline' + (have(x) ? ' off' : '') },
+          h('input', { type: 'checkbox', checked: picked.has(x.id), disabled: have(x), onchange: (e) => { e.target.checked ? picked.add(x.id) : picked.delete(x.id); } }),
+          h('span', {}, h('b', {}, x.name), h('small', { class: 'mute' }, have(x) ? tr('déjà présent', 'already here') : isR ? [x.address, X.count(itemsOf(x).filter((i) => !i.hidden).length, ['plat', 'plats'], ['dish', 'dishes'])].filter(Boolean).join(' · ') : ''))))));
+    };
+    const load = async (id) => {
+      picked.clear(); src = null; draw();
+      if (!id) return;
+      try { src = await api(`admin/e/${encodeURIComponent(id)}/state`); } catch (x) { return toast(x.message); }
+      for (const x of isR ? src.restaurants : src.services) if (!have(x)) picked.add(x.id);
+      draw();
+    };
+    return [h('label', {}, tr('Depuis', 'From'), sel), box,
+      h('button', { class: 'go wide', onclick: async () => {
+        if (!src || !picked.size) return toast(tr('Coche au moins un élément', 'Tick at least one item'));
+        const ok = await change((c) => {
+          const taken = new Set([...c.restaurants, ...c.services].map((y) => y.id));
+          const fresh = (id) => (taken.has(id) ? uid() : id);
+          if (isR) for (const r of src.restaurants.filter((x) => picked.has(x.id))) {
+            const copy = structuredClone(r); copy.id = fresh(r.id);
+            for (const s of copy.sections || []) for (const i of s.items || []) i.out = false;
+            for (const g of copy.groups || []) for (const ch of g.choices || []) ch.out = false;
+            c.restaurants.push(copy);
+          } else for (const t of src.services.filter((x) => picked.has(x.id))) {
+            const nid = fresh(t.id); c.services.push({ id: nid, name: t.name });
+            for (const m of c.meals) m.teams.push(nid); // invitée à tous les repas, comme une équipe créée ici
+          }
+        }, isR ? tr('Restaurants importés', 'Restaurants imported') : tr('Équipes importées', 'Teams imported'));
+        if (ok) close();
+      } }, tr('Importer', 'Import'))];
+  });
 }
 
 // ---------- Cadre : en-tête, onglets du bas ----------
