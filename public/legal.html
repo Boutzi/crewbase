@@ -1,19 +1,23 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#f3f4f7"><title>Mentions légales et confidentialité</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/chrome.css">
 <style>
-main.legal{max-width:680px;line-height:1.55}
-main.legal h1{font-size:26px;margin:8px 0 4px}
-main.legal h2{font-size:19px;margin:30px 0 8px;padding-top:14px;border-top:1px solid #0001}
-main.legal h3{font-size:15.5px;margin:18px 0 4px}
-main.legal p,main.legal li{font-size:15px}
+main.legal{max-width:680px;line-height:1.55;padding-top:8px}
+main.legal .lhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0 22px}
+main.legal .wordmark{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
+main.legal .wordmark .mark{width:36px;height:36px;display:block}
+main.legal .switch{font-size:14px;font-weight:600;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line)}
+main.legal h1{font-size:28px;line-height:32px;font-weight:800;letter-spacing:-.025em;margin:0 0 4px;text-wrap:balance}
+main.legal h2{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);margin:34px 0 4px}
+main.legal h3{font-size:16px;margin:18px 0 2px}
+main.legal p,main.legal li{font-size:15px;color:var(--ink)}
 main.legal ul{padding-left:20px;margin:6px 0}
 main.legal li{margin:4px 0}
-main.legal .mute{color:#6b7084;font-size:13.5px}
-main.legal .box{background:#0c1cd40d;border-radius:14px;padding:12px 16px;margin:12px 0}
-main.legal a{color:var(--brandink,#0c1cd4)}
-main.legal .switch{float:right;font-size:14px;margin-top:14px}
-@media (prefers-color-scheme:dark){main.legal h2{border-color:#fff2}main.legal .box{background:#ffffff0d}main.legal a{color:#a0aaff}}
+main.legal .mute{color:var(--ink-muted);font-size:13.5px}
+main.legal .box{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:14px 18px;margin:18px 0}
+main.legal .box>p:first-child{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--signal-ink);margin:0 0 4px}
+main.legal a:not(.switch):not(.wordmark){color:var(--signal-ink);text-underline-offset:2px}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:oklch(.165 .012 265);--surface:oklch(.215 .014 265);--line:oklch(.32 .016 265);--ink:oklch(.965 .005 265);--ink-muted:oklch(.75 .015 265);--ink-faint:oklch(.58 .015 265);--signal-ink:oklch(.84 .15 158);--mute:var(--ink-muted)}}
 </style></head><body><main class="legal">
-<header class="brand"><a href="/"><img src="/logo_arkane_media.webp" alt="Arkane Media" width="176" height="75"></a></header>
+<header class="lhead"><div class="wordmark" aria-label="Crewbase"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--signal)"/><path d="M41.96 23.64A13 13 0 1 0 41.96 40.36" fill="none" stroke="var(--on-signal)" stroke-width="7" stroke-linecap="round"/><circle cx="46.5" cy="32" r="3.6" fill="var(--on-signal)"/></svg>Crewbase</div><span id="sw"></span></header>
 <div id="fr" lang="fr"><a class="switch" href="?lang=en" hreflang="en">🇬🇧 English</a>
 <h1>Mentions légales et confidentialité</h1>
 <p class="mute">Dernière mise à jour : 12 décembre 2026</p>
@@ -82,7 +86,7 @@ main.legal .switch{float:right;font-size:14px;margin-top:14px}
 </div>
 <div id="en" lang="en" hidden><a class="switch" href="?lang=fr" hreflang="fr">🇫🇷 Français</a>
 <h1>Legal notice and privacy</h1>
-<p class="mute">Last updated: 12 December 2026</p>
+<p class="mute">Last updated: December 12, 2026</p>
 
 <div class="box">
 <p><b>In short</b></p>
@@ -159,6 +163,7 @@ document.title = en ? 'Legal notice and privacy' : 'Mentions légales et confide
 const ev = new URLSearchParams(location.search).get('e') || '';
 if (ev) document.querySelectorAll('a.switch').forEach((a) => (a.href = a.getAttribute('href') + '&e=' + encodeURIComponent(ev)));
 setLegalEvent(ev);
+document.getElementById('sw').append(document.querySelector(`#${en ? 'en' : 'fr'} a.switch`));
 footer();
 try {
   const d = await publicBrand();

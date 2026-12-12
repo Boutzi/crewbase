@@ -87,7 +87,7 @@ const delta = (now, before, was, cost = true) => {
   return `<small class="${cost ? (d > 0 ? 'up' : d < 0 ? 'down' : '') : ''}">${d > 0 ? '+' : ''}${d} % (${esc(was)})</small>`;
 };
 export function bilanHtml(S, archives = []) {
-  const s = stats(S), color = S.event.color || '#0c1cd4', o = location.origin;
+  const s = stats(S), o = location.origin;
   const logo = S.event.logo ? `${o}/api/photo/${S.event.logo}` : `${o}/logo_arkane_media.webp`;
   const prev = archives.filter((a) => a.eventId !== S.id && (a.name !== S.event.name || a.year !== summary(S).year)).sort((a, b) => (b.closed || 0) - (a.closed || 0))[0];
   const bar = (v, max) => `<i style="width:${max ? Math.max(2, Math.round((100 * v) / max)) : 0}%"></i>`;
@@ -97,23 +97,30 @@ export function bilanHtml(S, archives = []) {
   const Mo = tr('Moy. / pers.', 'Avg / person'), Me = tr('Repas', 'Meals'), Co = tr('Coût', 'Cost');
   return `<!doctype html><html lang="${X.getLang()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tr('Bilan repas', 'Meals report')} – ${esc(S.event.name)}</title>
 <style>
-:root{--c:${color}}*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#14172a;background:#f3f4f7}
+/* Charte Crewbase, thème Jour : surfaces neutres, la couleur signal pour les chiffres clés */
+:root{--bg:oklch(.975 .004 265);--surface:#fff;--surface-2:oklch(.955 .006 265);--line:oklch(.9 .008 265);--ink:oklch(.2 .02 265);--mute:oklch(.47 .02 265);--faint:oklch(.64 .015 265);--signal:oklch(.81 .165 158);--on-signal:oklch(.25 .06 160);--sink:oklch(.5 .12 160);--ssoft:oklch(.94 .05 160);--danger:oklch(.53 .19 27)}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
 main{max-width:860px;margin:0 auto;padding:24px 18px 40px}
-header{display:flex;align-items:center;gap:16px;padding-bottom:16px;border-bottom:3px solid var(--c)}header img{height:48px;max-width:160px;object-fit:contain}
-h1{font-size:24px;margin:0;line-height:1.2}header p{margin:2px 0 0;color:#5c6176}
-h2{font-size:17px;margin:28px 0 10px;color:var(--c)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}
-.kpi{background:#fff;border-radius:14px;padding:14px 16px;display:grid;gap:2px}.kpi span{font-size:12.5px;color:#5c6176;font-weight:600}.kpi b{font-size:24px}.kpi.main{background:var(--c);color:#fff}.kpi.main span{color:#ffffffcc}
-.kpi small,td small{font-size:12px;color:#5c6176}.up{color:#b3261e!important}.down{color:#0f7a43!important}.kpi.main small{color:#fff!important;opacity:.9}
-table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden}th,td{padding:9px 12px;text-align:left;border-top:1px solid #eceef3;vertical-align:middle}th{font-size:12.5px;color:#5c6176;border:0;background:#fafbfc}
-td.n,th.n{text-align:right;white-space:nowrap}td.b{width:32%}td.b i{display:block;height:8px;border-radius:9px;background:var(--c);opacity:.85}
-tfoot td{font-weight:700;background:#fafbfc}
+header{display:flex;align-items:center;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--line)}header img{height:48px;max-width:160px;object-fit:contain}
+h1{font-size:28px;line-height:32px;font-weight:800;letter-spacing:-.025em;margin:0}header p{margin:2px 0 0;color:var(--mute)}header p b{color:var(--ink)}
+h2{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:32px 4px 10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:20px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;gap:2px}.kpi span{font-size:13px;color:var(--mute);font-weight:600}
+.kpi b{font-size:26px;line-height:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi.main{background:var(--ssoft);border-color:color-mix(in oklab,var(--signal) 45%,var(--line))}.kpi.main span{color:var(--sink)}
+.kpi small,td small{font-size:12px;color:var(--mute)}.up{color:var(--danger)!important}.down{color:var(--sink)!important}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-top:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums}
+th{font-size:12.5px;color:var(--mute);font-weight:600;border:0;background:var(--surface-2)}
+td.n,th.n{text-align:right;white-space:nowrap}td.b{width:32%}td.b i{display:block;height:8px;border-radius:9px;background:var(--signal)}
+tfoot td{font-weight:800;background:var(--surface-2)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media (max-width:640px){.two{grid-template-columns:1fr}td.b,th.p,td.p{display:none}th,td{padding:8px}}
-ol{background:#fff;border-radius:14px;margin:0;padding:12px 16px 12px 38px}ol li{padding:3px 0}ol b{float:right}
-.note{font-size:13px;color:#5c6176;margin-top:28px}.print{position:fixed;right:16px;bottom:16px;border:0;border-radius:99px;padding:12px 20px;background:var(--c);color:#fff;font:700 15px system-ui;box-shadow:0 6px 20px #0003;cursor:pointer}
-@media print{body{background:#fff}.print{display:none}.kpi,table,ol{border:1px solid #e3e5ee}h2{break-after:avoid}table,ol,.kpis{break-inside:avoid}}
+ol{background:var(--surface);border:1px solid var(--line);border-radius:18px;margin:0;padding:12px 16px 12px 38px}ol li{padding:4px 0}ol b{float:right;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.print{position:fixed;right:16px;bottom:16px;border:0;border-radius:99px;padding:13px 22px;background:var(--signal);color:var(--on-signal);font:700 15px system-ui;box-shadow:0 8px 24px color-mix(in oklab,var(--signal) 35%,transparent);cursor:pointer}
+@media print{body{background:#fff}.print{display:none}h2{break-after:avoid}table,ol,.kpis{break-inside:avoid}}
 </style></head><body><main>
-<header><img src="${logo}" alt=""><div><h1>${tr('Bilan des repas', 'Meals report')}</h1><p>${esc(S.event.name)}${S.event.start ? ' · ' + esc(X.spanText(S.event.start, S.event.end)) : ''}${S.event.place ? ' · ' + esc(S.event.place) : ''}</p></div></header>
+<header><img src="${logo}" alt=""><div><h1>${tr('Bilan des repas', 'Meals report')}</h1><p><b>${esc(S.event.name)}</b></p>${S.event.start ? `<p>${esc(X.spanText(S.event.start, S.event.end))}</p>` : ''}</div></header>
 <div class="kpis">
 ${kpi(tr('Coût total', 'Total cost'), eur(s.cost), delta(s.cost, prev?.cost, pl + ': ' + eur(prev?.cost || 0)))}
 ${kpi(tr('Moyenne par personne', 'Average per person'), eur(s.avg), delta(s.avg, prev?.avg, pl + ': ' + eur(prev?.avg || 0))).replace('class="kpi"', 'class="kpi main"')}

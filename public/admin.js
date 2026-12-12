@@ -1211,11 +1211,11 @@ function loginView() {
   document.body.classList.remove('dirty', 'app');
   const p = h('input', { type: 'password', autocomplete: 'current-password', required: true }), err = h('p', { class: 'danger', role: 'alert' });
   setBrand({ color: CREWBASE });
-  root.replaceChildren(h('div', { class: 'login' }, wordmark(true), langSeg(loginView), h('h1', {}, tr("Console d'administration", 'Admin console')), h('form', { class: 'card', onsubmit: async (e) => {
+  root.replaceChildren(h('div', { class: 'login' }, wordmark(true), h('h1', {}, tr('Connexion', 'Sign in')), h('form', { class: 'card', onsubmit: async (e) => {
     e.preventDefault(); err.textContent = '';
     try { await api('admin/login', { method: 'POST', body: { password: p.value } }); await start(); }
     catch (x) { err.textContent = x.message; p.value = ''; p.focus(); }
-  } }, h('input', { type: 'text', autocomplete: 'username', value: 'admin', hidden: true }), h('label', {}, tr('Mot de passe', 'Password'), p), err, h('button', { class: 'go wide' }, tr('Se connecter', 'Sign in')))));
+  } }, h('input', { type: 'text', autocomplete: 'username', value: 'admin', hidden: true }), h('label', {}, tr('Mot de passe', 'Password'), p), err, h('button', { class: 'go wide' }, tr('Se connecter', 'Sign in'))), langSeg(loginView)));
 }
 function render() {
   if (!S) return events && renderHome();

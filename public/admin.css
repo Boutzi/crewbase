@@ -405,3 +405,13 @@ details.svcard[open]>summary{margin-bottom:8px;padding-bottom:12px;border-bottom
 .evline .sum .ln{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .evline .sum .ln.warntext{font-size:13px}
 .evline .sum .ln.warntext{white-space:normal}
+
+/* Connexion : symbole, un titre, un champ, la langue en bas comme sur la liste des projets */
+.login{max-width:380px;margin:0 auto;padding-top:14vh;gap:0}
+.login .wordmark.big{margin-bottom:28px}
+.login h1{align-self:stretch;margin:0 4px 10px;font-size:26px;line-height:30px;font-weight:800;letter-spacing:-.025em}
+.login form.card{margin:0;padding:18px;border-radius:22px}
+.login form label{margin:0 0 4px}
+.login form .danger:empty{display:none}
+.login form .go{margin-top:14px;min-height:52px;border-radius:14px}
+.login .langseg{margin:28px auto 0}
