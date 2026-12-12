@@ -17,10 +17,29 @@ export function toast(msg) {
   t.textContent = msg; t.classList.add('on');
   clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), 4000);
 }
+// ---------- Nouvelle version en ligne ----------
+// Une page restée ouverte garde l'ancien code : dès que le serveur annonce une autre version, elle se recharge
+// au premier moment sûr (canReload : rien en cours de saisie), ou quand on revient sur la page.
+let firstVersion = null, stale = false, canReload = () => false;
+export const reloadWhen = (fn) => { canReload = fn; };
+function noteVersion(v) {
+  if (!v) return;
+  if (!firstVersion) firstVersion = v;
+  else if (v !== firstVersion) { stale = true; tryReload(); }
+}
+function tryReload() { if (stale && canReload()) location.reload(); }
+// Retour sur la page (téléphone sorti de veille, onglet repris) : on demande au serveur sa version.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !firstVersion) return;
+  try { noteVersion((await fetch('/api/public/info', { cache: 'no-store' })).headers.get('x-app-version')); } catch {}
+  tryReload();
+});
+setInterval(tryReload, 5000);
 export async function api(path, { method = 'GET', body, headers = {}, raw } = {}) {
   let res;
   try { res = await fetch('/api/' + path, { method, headers: raw ? { 'x-lang': getLang(), ...headers } : { 'content-type': 'application/json', 'x-lang': getLang(), ...headers }, body: raw || (body && JSON.stringify(body)) }); }
   catch { throw new Error(tr('Pas de connexion, réessaie', 'No connection, try again')); }
+  noteVersion(res.headers.get('x-app-version'));
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || tr('Erreur, réessaie', 'Error, try again')), { status: res.status });
   return data;

@@ -562,7 +562,13 @@ export class Store extends DurableObject {
 
 export default {
   async fetch(req, env) {
-    try { return await env.STORE.get(env.STORE.idFromName('main')).fetch(req); }
-    catch (e) { console.error(e); return fail('Erreur du serveur, réessaie', 500); }
+    let res;
+    try { res = await env.STORE.get(env.STORE.idFromName('main')).fetch(req); }
+    catch (e) { console.error(e); res = fail('Erreur du serveur, réessaie', 500); }
+    // Version déployée : une page restée ouverte voit qu'une nouvelle version est en ligne.
+    const v = env.CF_VERSION_METADATA?.id;
+    if (!v) return res;
+    res = new Response(res.body, res); res.headers.set('x-app-version', v);
+    return res;
   },
 };

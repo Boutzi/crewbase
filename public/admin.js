@@ -1,4 +1,4 @@
-import { h, toast, api, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, CREWBASE, isArkane, hex, hsl, rgb } from './ui.js';
+import { h, toast, api, reloadWhen, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, CREWBASE, isArkane, hex, hsl, rgb } from './ui.js';
 import * as X from './shared.js';
 const tr = X.tr;
 // Langue de la console : réglage personnel, gardé sur l'appareil (par défaut, celle du navigateur).
@@ -1069,6 +1069,8 @@ async function start() {
   renderHome();
 }
 root.addEventListener('input', markDirty);
+// Nouvelle version en ligne : rechargement dès que rien n'est en cours (saisie, fenêtre ouverte, envoi).
+reloadWhen(() => !dirty && !busy && !document.querySelector('dialog[open]'));
 addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
 footer();
 setInterval(poll, 10000);
