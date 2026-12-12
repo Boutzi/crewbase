@@ -46,6 +46,7 @@ const fmtDate = (t, o) => new Date(t).toLocaleString(X.getLang() === 'en' ? 'en-
 const I = {
   meal: '<path fill="currentColor" transform="translate(-1.5 0)" d="M7 2h1.6v6.2h1V2h1.6v6.2h1V2h1.6v7.4a3 3 0 0 1-2.4 2.9V22H9.6v-9.7A3 3 0 0 1 7 9.4V2Zm10.5 0c1.4 0 2.5 2.4 2.5 6v5h-2.2v9H16V2.3c.5-.2 1-.3 1.5-.3Z"/>',
   store: '<path fill="currentColor" d="M4.2 3h15.6l1.7 5.6a3.4 3.4 0 0 1-2.5 3.9V21H5V12.5a3.4 3.4 0 0 1-2.5-3.9L4.2 3Zm2.6 9.5V19h3.4v-4.5h3.6V19h3.4v-6.5a3.4 3.4 0 0 1-2.6-1.1 3.4 3.4 0 0 1-5.2 0 3.4 3.4 0 0 1-2.6 1.1Z"/>',
+  company: '<path fill="currentColor" fill-rule="evenodd" d="M4 3.5A1.5 1.5 0 0 1 5.5 2h9A1.5 1.5 0 0 1 16 3.5V9h2.5a1.5 1.5 0 0 1 1.5 1.5V20h2v2H2v-2h2V3.5ZM7 5v2h2V5H7Zm4 0v2h2V5h-2Zm-4 4v2h2V9H7Zm4 0v2h2V9h-2Zm-4 4v2h2v-2H7Zm4 0v2h2v-2h-2Zm5-2v9h2v-9h-2Zm-7 6v3h2v-3H9Z"/>',
   users: '<path fill="currentColor" d="M9 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8.3C2 16.6 5.1 14 9 14s7 2.6 7 5.8V21H2v-1.2Zm15.5-8.6a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm.4 2.3c-.9 0-1.7.2-2.4.5A7.7 7.7 0 0 1 18 19.8V21h4v-1.2c0-3-2-5.6-4.1-6.3Z"/>',
   export: '<path fill="currentColor" d="M11 3h2v9.6l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3V3ZM4 19h16v2H4v-2Z"/>',
   gear: '<path fill="currentColor" fill-rule="evenodd" d="M13.6 2h-3.2l-.5 2.6a8 8 0 0 0-1.9 1.1L5.5 4.8 3.9 7.6 5.9 9.4a8 8 0 0 0 0 2.2l-2 1.8 1.6 2.8 2.5-.9c.6.5 1.2.8 1.9 1.1l.5 2.6h3.2l.5-2.6c.7-.3 1.3-.6 1.9-1.1l2.5.9 1.6-2.8-2-1.8a8 8 0 0 0 0-2.2l2-1.8-1.6-2.8-2.5.9a8 8 0 0 0-1.9-1.1L13.6 2ZM12 14.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" transform="translate(12 12) scale(1.2) translate(-12 -10.2)"/>',
@@ -992,7 +993,7 @@ function evFeature(e) {
     h('h2', {}, kindIcon(e), e.name || tr('Sans nom', 'Untitled')),
     h('div', { class: 'meta' },
       evDates(e) && h('p', { class: 'mline' }, svg(I.events), h('span', {}, evDates(e))),
-      h('p', { class: 'mline' + (e.prod ? '' : ' warntext') }, svg(I.users), h('span', {}, e.prod || tr('Production à indiquer', 'Production to fill in')))),
+      h('p', { class: 'mline' + (e.prod ? '' : ' warntext') }, svg(I.company), h('span', {}, e.prod || tr('Production à indiquer', 'Production to fill in')))),
     h('div', { class: 'evstats' },
       h('div', {}, h('b', {}, String(e.teams)), h('span', {}, X.count(e.teams, ['équipe', 'équipes'], ['team', 'teams']).replace(/^\d+\s/, ''))),
       h('div', {}, h('b', {}, String(e.orders)), h('span', {}, X.count(e.orders, ['commande', 'commandes'], ['order', 'orders']).replace(/^\d+\s/, ''))),
