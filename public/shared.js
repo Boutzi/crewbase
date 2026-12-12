@@ -10,12 +10,12 @@ export const withLang = (l, fn) => { const was = L; L = l === 'en' ? 'en' : 'fr'
 export const count = (n, fr, en) => `${n} ${(L === 'en' ? en : fr)[(L === 'en' ? n !== 1 : n > 1) ? 1 : 0]}`;
 // Rôles proposés pour le contact des équipes : [identifiant, français, anglais]. « Autre » = texte libre (contact.role).
 export const ROLES = [
-  ['producteur', 'Producteur', 'Producer'],
-  ['directeur-production', 'Directeur de production', 'Line Producer'],
-  ['charge-production', 'Chargé de production', 'Production coordinator'],
-  ['assistant-production', 'Assistant de production', 'Production assistant'],
-  ['regisseur-general', 'Régisseur général', 'Location manager'],
-  ['regisseur-adjoint', 'Régisseur adjoint', 'Key Assistant Location Manager'],
+  ['producteur', 'Producteur', 'Producer'], ['productrice', 'Productrice', 'Producer'],
+  ['directeur-production', 'Directeur de production', 'Line Producer'], ['directrice-production', 'Directrice de production', 'Line Producer'],
+  ['charge-production', 'Chargé de production', 'Production coordinator'], ['chargee-production', 'Chargée de production', 'Production coordinator'],
+  ['assistant-production', 'Assistant de production', 'Production assistant'], ['assistante-production', 'Assistante de production', 'Production assistant'],
+  ['regisseur-general', 'Régisseur général', 'Location manager'], ['regisseuse-generale', 'Régisseuse générale', 'Location manager'],
+  ['regisseur-adjoint', 'Régisseur adjoint', 'Key Assistant Location Manager'], ['regisseuse-adjointe', 'Régisseuse adjointe', 'Key Assistant Location Manager'],
 ];
 // Rôle de la liste (traduit) ; sinon le texte libre. Un ancien texte identique à un rôle de la liste est reconnu.
 export const roleEntry = (c) => ROLES.find((r) => r[0] === c?.roleId) || (!c?.roleId && ROLES.find((r) => r[1].toLowerCase() === String(c?.role || '').trim().toLowerCase()));

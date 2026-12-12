@@ -209,3 +209,9 @@ body.team .step .plus{box-shadow:none}
 html.tdark{--ink-faint:oklch(.58 .015 265);--line-strong:oklch(.47 .018 265)}
 body.team .mrow{border-radius:0}
 .top .ttl b+span+span{margin-top:-2px}.top .ttl span+span{-webkit-line-clamp:1}
+/* Contact : qui, puis son rôle, puis les deux boutons */
+.contact2{gap:12px;padding:16px 16px 16px 18px;border-radius:22px}
+.contact2>div{gap:1px}
+.contact2 .kicker{margin:0 0 4px}
+.contact2 b{font-size:19px;line-height:24px;font-weight:800;letter-spacing:-.01em}
+.contact2 small{font-size:14px;line-height:19px;color:var(--ink-muted)}

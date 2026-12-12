@@ -311,7 +311,7 @@ function contactCard() {
   const c = S.contact, intl = X.phoneIntl(c.phone);
   const name = X.callName(c);
   if (!name || !intl) return null;
-  return h('section', { class: 'contact2', 'aria-label': 'Contact' }, h('div', {}, h('span', {}, tr('Une question ?', 'Any question?')), h('b', {}, `${tr('Contacter', 'Contact')} ${name}${X.roleOf(c) ? ` (${X.roleOf(c)})` : ''}`)),
+  return h('section', { class: 'contact2', 'aria-label': 'Contact' }, h('div', {}, h('span', { class: 'kicker' }, tr('Une question ?', 'Any question?')), h('b', {}, name), X.roleOf(c) && h('small', {}, X.roleOf(c))),
     h('a', { class: 'ib', href: 'tel:+' + intl, 'aria-label': tr('Appeler ', 'Call ') + name }, svg(ICONS.phone)),
     h('a', { class: 'ib wa', href: X.waContact(c, S.team.name), target: '_blank', rel: 'noopener', 'aria-label': 'WhatsApp ' + name }, svg(ICONS.whatsapp)));
 }
