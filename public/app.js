@@ -1,4 +1,4 @@
-import { h, toast, api, ls, openModal, stepper, svg, ICONS, logo, footer, setBrand, setLegalEvent } from './ui.js';
+import { h, toast, api, ls, openModal, stepper, svg, ICONS, logo, footer, setBrand, setLegalEvent, applyTheme, getTheme, setTheme } from './ui.js';
 import * as X from './shared.js';
 
 const root = document.getElementById('app');
@@ -30,6 +30,7 @@ const I = {
   check: () => line('M5 12.5l4.5 4.5L19 7'),
   close: () => line('M6 6l12 12M18 6L6 18'),
   user: () => line('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4 21a8 8 0 0 1 16 0'),
+  gear: () => line('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z'),
   store: () => line('M4 10v10h16V10 M3 4h18l1 5a3 3 0 0 1-5 1.5 3 3 0 0 1-5 0 3 3 0 0 1-5 0A3 3 0 0 1 2 9l1-5Z M10 20v-5h4v5'),
   pin: () => line('M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z'),
 };
@@ -287,7 +288,7 @@ function profileView() {
     // Changer de langue redessine la page : on garde ce qui est déjà tapé.
   const switchTo = (l) => { pf = { first: first.value, last: last.value, code: cc.value, num: tel.value }; useLang(l); render(); };
   return [topbar(c.first ? () => { profile = false; pf = null; render(); } : null, S.event.name || tr('Repas', 'Meals'), S.team.name),
-    h('section', { class: 'hello' }, h('div', {}, h('span', {}, c.first ? tr('Ma fiche', 'My details') : tr('Bienvenue', 'Welcome')), h('h1', {}, S.team.name))),
+    h('section', { class: 'hello' }, h('div', {}, h('span', {}, c.first ? tr('Réglages', 'Settings') : tr('Bienvenue', 'Welcome')), h('h1', {}, S.team.name))),
     h('form', { class: 'card profile', onsubmit: submit }, h('h2', {}, tr("Chef d'équipe", 'Team leader')),
       h('div', { class: 'two' }, h('label', {}, tr('Prénom', 'First name'), first), h('label', {}, tr('Nom', 'Last name'), last)),
       h('label', {}, tr('Numéro WhatsApp', 'WhatsApp number'), h('div', { class: 'tel' }, cc, tel)),
@@ -295,9 +296,17 @@ function profileView() {
       h('div', { class: 'langs', role: 'group', 'aria-label': tr('Langue', 'Language') }, LANGS.map(([l, flag, name]) =>
         h('button', { type: 'button', class: 'chip', 'aria-pressed': String(X.getLang() === l), onclick: () => switchTo(l) }, `${flag} ${name}`))),
       h('button', { class: 'go wide big' }, c.first ? tr('Enregistrer', 'Save') : tr('Continuer', 'Continue')),
-      h('p', { class: 'privacy' }, tr(`Ton nom et ton numéro servent seulement à organiser les repas de ${X.thisNoun(S.event)}. Ils sont effacés automatiquement 7 jours après le dernier repas. `, `Your name and number are only used to organise the meals for ${X.thisNoun(S.event)}. They are deleted automatically 7 days after the last meal. `), h('a', { href: tr('/legal#confidentialite', '/legal?lang=en#confidentialite'), target: '_blank' }, tr('En savoir plus', 'Learn more'))))];
+      h('p', { class: 'privacy' }, tr(`Ton nom et ton numéro servent seulement à organiser les repas de ${X.thisNoun(S.event)}. Ils sont effacés automatiquement 7 jours après le dernier repas. `, `Your name and number are only used to organise the meals for ${X.thisNoun(S.event)}. They are deleted automatically 7 days after the last meal. `), h('a', { href: tr('/legal#confidentialite', '/legal?lang=en#confidentialite'), target: '_blank' }, tr('En savoir plus', 'Learn more')))),
+    c.first && themeCard()];
 }
 
+// Affichage : suit le téléphone, ou forcé clair / sombre pour ce site.
+function themeCard() {
+  const cur = getTheme();
+  return h('section', { class: 'card profile' }, h('h2', {}, tr('Affichage', 'Display')),
+    h('div', { class: 'langs', role: 'radiogroup', 'aria-label': tr('Thème', 'Theme') }, [['auto', tr('Auto', 'Auto')], ['light', tr('Clair', 'Light')], ['dark', tr('Sombre', 'Dark')]].map(([t, name]) =>
+      h('button', { type: 'button', role: 'radio', 'aria-pressed': String(cur === t), 'aria-checked': String(cur === t), onclick: () => { setTheme(t); render(); } }, name))));
+}
 function contactCard() {
   const c = S.contact, intl = X.phoneIntl(c.phone);
   const name = X.callName(c);
@@ -342,7 +351,7 @@ function landing() {
   return [
     topbar(null, e.name || tr('Repas', 'Meals'), [X.spanText(e.start, e.end), e.place].filter(Boolean).join(' · ')),
     h('section', { class: 'hello' }, h('div', {}, h('span', { class: chef ? 'teamname2' : '' }, chef ? tr(/^[ée]quipe/i.test(S.team.name) ? S.team.name : 'Équipe ' + S.team.name, S.team.name) : tr('Équipe', 'Team')), h('h1', {}, chef ? `${tr('Bonjour', 'Hello')} ${chef.first}` : S.team.name)),
-      !admin && chef && h('button', { class: 'ib', 'aria-label': tr('Ma fiche', 'My details'), onclick: () => { profile = true; render(); scrollTo(0, 0); } }, I.user())),
+      !admin && chef && h('button', { class: 'ib', 'aria-label': tr('Réglages', 'Settings'), onclick: () => { profile = true; render(); scrollTo(0, 0); } }, I.gear())),
     !all.length && h('div', { class: 'card empty' }, h('b', {}, tr('Aucun repas pour le moment', 'No meals yet'))),
     todo[0] ? hero(todo[0]) : all.length > past.length && h('div', { class: 'card alldone' }, h('span', { class: 'check' }, I.check()), h('b', {}, tr('Tout est commandé', 'Everything is ordered'))),
     next.length > 0 && [h('h2', { class: 'kick' }, tr('Vos repas', 'Your meals')), h('div', { class: 'card list' }, next.map(mealRow))],
@@ -432,6 +441,7 @@ async function poll() {
     if (!S || e.status === 403 || e.status === 401 || e.status === 410) { S = null; root.replaceChildren(h('header', { class: 'brand' }, logo()), h('h1', {}, e.status === 410 ? tr('C’est terminé', 'It’s over') : e.status === 403 ? tr('Lien non valable', 'Invalid link') : e.status === 401 ? 'Session expirée' : tr('Connexion impossible', 'Cannot connect')), h('p', {}, e.message), e.status === 401 ? h('a', { class: 'btn', href: '/admin' }, "Aller à l'admin") : e.status === 403 || e.status === 410 ? '' : h('button', { onclick: () => location.reload() }, tr('Réessayer', 'Try again'))); }
   }
 }
+applyTheme();
 footer();
 await poll();
 setInterval(poll, 15000);

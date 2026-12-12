@@ -112,13 +112,21 @@ export function brandVars(color, dark) {
     '--brandsh': hex(c) + '45',
   };
 }
-const isDark = () => document.documentElement.classList.contains('dark') || (document.body?.classList.contains('team') && matchMedia('(prefers-color-scheme: dark)').matches);
+// Pages des équipes : thème du téléphone (auto), ou forcé clair / sombre dans les réglages.
+export const getTheme = () => { try { return JSON.parse(localStorage.getItem('theme')) || 'auto'; } catch { return 'auto'; } };
+export function applyTheme(t = getTheme()) {
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('tdark', dark);
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#101219' : '#f3f4f7'; });
+}
+export function setTheme(t) { try { localStorage.setItem('theme', JSON.stringify(t)); } catch {} applyTheme(t); applyBrand(); }
+const isDark = () => document.documentElement.classList.contains('dark') || document.documentElement.classList.contains('tdark');
 function applyBrand() {
   const st = document.documentElement.style, custom = brand.color.toLowerCase() !== ARKANE;
   for (const [k, v] of Object.entries(brandVars(brand.color, isDark()))) custom ? st.setProperty(k, v) : st.removeProperty(k);
   document.documentElement.classList.toggle('brand-light', custom && contrast(rgb(brand.color), [255, 255, 255]) < 3);
 }
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyBrand);
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (document.body?.classList.contains('team')) applyTheme(); applyBrand(); });
 // event : réglages du projet (prod, logo = id de l'image envoyée, color = #rrggbb).
 // Une autre production sans logo : son nom en texte, et la couleur de l'application à défaut de la sienne.
 // Charte Crewbase : la couleur de chaque production est en pause (le logo reste, sur les pages des équipes).
