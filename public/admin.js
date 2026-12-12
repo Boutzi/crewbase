@@ -44,11 +44,11 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const fmtDate = (t, o) => new Date(t).toLocaleString(X.getLang() === 'en' ? 'en-GB' : 'fr-FR', o);
 
 const I = {
-  meal: '<path fill="currentColor" d="M7 2h1.6v6.2h1V2h1.6v6.2h1V2h1.6v7.4a3 3 0 0 1-2.4 2.9V22H9.6v-9.7A3 3 0 0 1 7 9.4V2Zm10.5 0c1.4 0 2.5 2.4 2.5 6v5h-2.2v9H16V2.3c.5-.2 1-.3 1.5-.3Z"/>',
+  meal: '<path fill="currentColor" transform="translate(-1.5 0)" d="M7 2h1.6v6.2h1V2h1.6v6.2h1V2h1.6v7.4a3 3 0 0 1-2.4 2.9V22H9.6v-9.7A3 3 0 0 1 7 9.4V2Zm10.5 0c1.4 0 2.5 2.4 2.5 6v5h-2.2v9H16V2.3c.5-.2 1-.3 1.5-.3Z"/>',
   store: '<path fill="currentColor" d="M4.2 3h15.6l1.7 5.6a3.4 3.4 0 0 1-2.5 3.9V21H5V12.5a3.4 3.4 0 0 1-2.5-3.9L4.2 3Zm2.6 9.5V19h3.4v-4.5h3.6V19h3.4v-6.5a3.4 3.4 0 0 1-2.6-1.1 3.4 3.4 0 0 1-5.2 0 3.4 3.4 0 0 1-2.6 1.1Z"/>',
   users: '<path fill="currentColor" d="M9 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8.3C2 16.6 5.1 14 9 14s7 2.6 7 5.8V21H2v-1.2Zm15.5-8.6a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm.4 2.3c-.9 0-1.7.2-2.4.5A7.7 7.7 0 0 1 18 19.8V21h4v-1.2c0-3-2-5.6-4.1-6.3Z"/>',
   export: '<path fill="currentColor" d="M11 3h2v9.6l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3V3ZM4 19h16v2H4v-2Z"/>',
-  gear: '<path fill="currentColor" fill-rule="evenodd" d="M13.6 2h-3.2l-.5 2.6a8 8 0 0 0-1.9 1.1L5.5 4.8 3.9 7.6 5.9 9.4a8 8 0 0 0 0 2.2l-2 1.8 1.6 2.8 2.5-.9c.6.5 1.2.8 1.9 1.1l.5 2.6h3.2l.5-2.6c.7-.3 1.3-.6 1.9-1.1l2.5.9 1.6-2.8-2-1.8a8 8 0 0 0 0-2.2l2-1.8-1.6-2.8-2.5.9a8 8 0 0 0-1.9-1.1L13.6 2ZM12 14.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" transform="translate(0 1)"/>',
+  gear: '<path fill="currentColor" fill-rule="evenodd" d="M13.6 2h-3.2l-.5 2.6a8 8 0 0 0-1.9 1.1L5.5 4.8 3.9 7.6 5.9 9.4a8 8 0 0 0 0 2.2l-2 1.8 1.6 2.8 2.5-.9c.6.5 1.2.8 1.9 1.1l.5 2.6h3.2l.5-2.6c.7-.3 1.3-.6 1.9-1.1l2.5.9 1.6-2.8-2-1.8a8 8 0 0 0 0-2.2l2-1.8-1.6-2.8-2.5.9a8 8 0 0 0-1.9-1.1L13.6 2ZM12 14.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" transform="translate(12 12) scale(1.2) translate(-12 -10.2)"/>',
   logout: '<path fill="currentColor" d="M10 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-9v-2h9V5h-9V3Zm1.6 4.6L13 6.2 18.8 12 13 17.8l-1.4-1.4 3.4-3.4H3v-2h12l-3.4-3.4Z"/>',
   copy: '<path fill="currentColor" d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8V3ZM5 7h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v11h10V9H5Z"/>',
   qr: '<path fill="currentColor" d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-5 5h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-2.5-2.5h2v2h-2v-2Z"/>',
@@ -61,7 +61,7 @@ const I = {
   search: '<path fill="currentColor" d="M10.5 3a7.5 7.5 0 0 1 6 12l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/>',
   events: '<path fill="currentColor" d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2ZM5 9v10h14V9H5Zm2 2h4v3H7v-3Z"/>',
   pin: '<path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>',
-  cart: '<path fill="currentColor" d="M3 3h2.6l2.2 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21.6 7H7.1l-.5-2.6A1.8 1.8 0 0 0 4.8 3H3Zm6 15.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z"/>',
+  cart: '<path fill="currentColor" transform="translate(-.3 -.5)" d="M3 3h2.6l2.2 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21.6 7H7.1l-.5-2.6A1.8 1.8 0 0 0 4.8 3H3Zm6 15.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z"/>',
   box: '<path fill="currentColor" d="M12 2 3 6.5v11L12 22l9-4.5v-11L12 2Zm0 2.2 6.3 3.2L12 10.5 5.7 7.4 12 4.2ZM5 9.1l6 3v7.6l-6-3V9.1Zm8 10.6v-7.6l6-3v7.6l-6 3Z"/>',
   next: '<path fill="currentColor" d="M8.6 19.4 7.2 18l6-6-6-6 1.4-1.4L16 12l-7.4 7.4Z"/>',
   k_film: '<path fill="currentColor" d="M4 10h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Zm-.6-2.3L17.3 3.9a1.2 1.2 0 0 1 1.5.8l.6 2.1L4.5 10.9l-.6-2.1a.9.9 0 0 1-.5-1.1Zm4.2-2 1.7 2.8 2.4-.7-1.7-2.8-2.4.7Zm5.3-1.4 1.7 2.8 2.4-.7-1.7-2.8-2.4.7Z"/>',
