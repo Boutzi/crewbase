@@ -528,25 +528,28 @@ function teamMenu(s) {
 function dragTeam(e) {
   if (busy || e.button > 0) return;
   e.preventDefault();
-  const row = e.currentTarget.closest('.team2'), list = row.parentNode, grip = e.currentTarget;
+  const row = e.currentTarget.closest('.team2'), list = row.parentNode;
   const before = [...list.children].map((x) => x.dataset.id);
   let y0 = e.clientY;
-  grip.setPointerCapture(e.pointerId);
-  row.classList.add('dragging');
+  const pid = e.pointerId;
+  row.classList.add('dragging'); document.body.classList.add('sorting');
   const move = (ev) => {
+    if (ev.pointerId !== pid) return;
+    ev.preventDefault();
     let dy = ev.clientY - y0;
     const prev = row.previousElementSibling, next = row.nextElementSibling;
     if (prev && dy < -prev.offsetHeight / 2) { list.insertBefore(row, prev); y0 -= prev.offsetHeight; dy += prev.offsetHeight; }
     else if (next && dy > next.offsetHeight / 2) { list.insertBefore(next, row); y0 += next.offsetHeight; dy -= next.offsetHeight; }
     row.style.transform = `translateY(${dy}px)`;
   };
-  const end = () => {
-    grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
-    row.classList.remove('dragging'); row.style.transform = '';
+  const end = (ev) => {
+    if (ev.pointerId !== pid) return;
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    row.classList.remove('dragging'); document.body.classList.remove('sorting'); row.style.transform = '';
     const after = [...list.children].map((x) => x.dataset.id);
     if (after.join() !== before.join()) change((c) => c.services.sort((a, b) => after.indexOf(a.id) - after.indexOf(b.id)), null);
   };
-  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+  addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 }
 function viewTeams() {
   const n = h('input', { placeholder: tr('Nom de la nouvelle équipe', 'New team name'), 'aria-label': tr("Nom de l'équipe", 'Team name'), oninput: (e) => e.stopPropagation() });
@@ -659,7 +662,7 @@ function rolePick(c) {
   const cur = X.roleEntry(c)?.[0] || (c.role ? 'autre' : '');
   const other = h('input', { value: cur === 'autre' ? c.role : '', placeholder: tr('Intitulé du rôle', 'Role title'), hidden: cur !== 'autre', 'aria-label': tr('Autre rôle', 'Other role') });
   const sel = h('select', { onchange: () => { other.hidden = sel.value !== 'autre'; if (!other.hidden) other.focus(); } },
-    h('option', { value: '' }, '—'), X.ROLES.map(([id, fr, en]) => h('option', { value: id, selected: id === cur }, tr(fr, en))), h('option', { value: 'autre', selected: cur === 'autre' }, tr('Autre…', 'Other…')));
+    h('option', { value: '' }, tr('Aucun (rien entre parenthèses)', 'None (nothing in brackets)')), X.ROLES.map(([id, fr, en]) => h('option', { value: id, selected: id === cur }, tr(fr, en))), h('option', { value: 'autre', selected: cur === 'autre' }, tr('Autre…', 'Other…')));
   return { el: h('label', {}, tr('Rôle', 'Role'), sel, other),
     read: () => (sel.value === 'autre' ? { roleId: '', role: other.value.trim() } : { roleId: sel.value, role: X.ROLES.find((r) => r[0] === sel.value)?.[1] || '' }) };
 }
@@ -724,6 +727,8 @@ function productionCard(f, field) {
     const src = st.logo ? '/api/photo/' + st.logo : arkane ? '/logo_arkane_media.webp' : '';
     if (found === null) { found = []; if (src) logoColors(src).then((x) => { found = x; draw(); }); }
     const pick = (c) => { st.color = c; markDirty(); draw(); };
+    // Pendant qu'on glisse dans le sélecteur : aperçu seulement, sans redessiner (le sélecteur du téléphone resterait sinon fermé).
+    const live = (c) => { st.color = c; markDirty(); const p = box.querySelector('.bprev'); if (p) p.style.cssText = Object.entries(brandVars(c, false)).map(([k, v]) => `${k}:${v}`).join(';'); };
     // Pastilles : couleurs du logo, bleu Arkane, couleur actuelle ; sans doublon à l'œil nu.
     const near = (a, b) => { const x = rgb(a), y = rgb(b); return x.reduce((t, v, i) => t + Math.abs(v - y[i]), 0) < 40; };
     const chips = [...found, arkane ? ARKANE : CREWBASE, st.color].reduce((l, c) => (l.some((x) => near(x, c)) ? l : [...l, c]), []);
@@ -750,7 +755,7 @@ function productionCard(f, field) {
           st.logo && h('button', { type: 'button', class: 'link', onclick: () => { st.logo = ''; st.color = arkane ? ARKANE : CREWBASE; found = null; markDirty(); draw(); } }, arkane ? tr('Revenir au logo Arkane', 'Back to the Arkane logo') : tr('Retirer le logo', 'Remove the logo'))), fileIn),
       h('div', { class: 'lab' }, tr('Couleur dominante', 'Main colour')),
       h('div', { class: 'swatches' }, chips.map((c) => h('button', { type: 'button', class: 'sw', style: `background:${c}`, 'aria-pressed': String(c.toLowerCase() === st.color.toLowerCase() || (near(c, st.color) && !chips.some((x) => x.toLowerCase() === st.color.toLowerCase()))), 'aria-label': tr('Couleur ', 'Colour ') + c, title: c === ARKANE ? tr('Bleu Arkane', 'Arkane blue') : c, onclick: () => pick(c) })),
-        h('label', { class: 'sw custom', title: tr('Autre couleur', 'Other colour') }, '+', h('input', { type: 'color', value: st.color, oninput: (e) => pick(e.target.value) }))),
+        h('label', { class: 'sw custom', title: tr('Autre couleur', 'Other colour') }, '+', h('input', { type: 'color', value: st.color, oninput: (e) => live(e.target.value), onchange: (e) => pick(e.target.value) }))),
       !found.length && st.logo ? h('p', { class: 'mute small' }, tr('Aucune couleur franche trouvée dans le logo : choisis-en une avec +.', 'No strong colour found in the logo: pick one with +.')) : '',
       h('div', { class: 'bprev', style: Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';') },
         h('div', { class: 'bhero' }, h('small', {}, tr('Aperçu', 'Preview')), h('b', {}, tr('Jeudi, midi', 'Thursday, lunch')), h('span', { class: 'bcta' }, tr('Commander', 'Order'))),
