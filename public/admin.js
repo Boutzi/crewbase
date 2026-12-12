@@ -64,6 +64,13 @@ const I = {
   cart: '<path fill="currentColor" d="M3 3h2.6l2.2 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21.6 7H7.1l-.5-2.6A1.8 1.8 0 0 0 4.8 3H3Zm6 15.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z"/>',
   box: '<path fill="currentColor" d="M12 2 3 6.5v11L12 22l9-4.5v-11L12 2Zm0 2.2 6.3 3.2L12 10.5 5.7 7.4 12 4.2ZM5 9.1l6 3v7.6l-6-3V9.1Zm8 10.6v-7.6l6-3v7.6l-6 3Z"/>',
   next: '<path fill="currentColor" d="M8.6 19.4 7.2 18l6-6-6-6 1.4-1.4L16 12l-7.4 7.4Z"/>',
+  k_film: '<path fill="currentColor" d="M4 10h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Zm-.6-2.3L17.3 3.9a1.2 1.2 0 0 1 1.5.8l.6 2.1L4.5 10.9l-.6-2.1a.9.9 0 0 1-.5-1.1Zm4.2-2 1.7 2.8 2.4-.7-1.7-2.8-2.4.7Zm5.3-1.4 1.7 2.8 2.4-.7-1.7-2.8-2.4.7Z"/>',
+  k_serie: '<path fill="currentColor" d="M8 2.6 12 6l4-3.4 1.3 1.5L14.6 6H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5.4L6.7 4.1 8 2.6ZM4 8v10h16V8H4Z"/>',
+  k_pub: '<path fill="currentColor" d="M19 3v15l-7-3.6H8.4l1.3 5.6H7.2L5.8 14.3A3.7 3.7 0 0 1 6 7h6l7-4Zm2 5.2a3 3 0 0 1 0 5.6V8.2Z"/>',
+  k_clip: '<path fill="currentColor" d="M20 3v12.5a3.5 3.5 0 1 1-2-3.16V7.3l-8 1.6v8.6A3.5 3.5 0 1 1 8 14.34V5.2L20 3Z"/>',
+  k_doc: '<path fill="currentColor" d="M3 6h12a2 2 0 0 1 2 2v1.6L22 7v10l-5-2.6V16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/>',
+  k_evenement: '<path fill="currentColor" d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6V6Zm11 0v2h2V6h-2Zm0 5v2h2v-2h-2Zm0 5v2h2v-2h-2Z"/>',
+  k_captation: '<path fill="currentColor" d="M12 2a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 1 1-7 0v-6A3.5 3.5 0 0 1 12 2Zm-7 9.5h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.93V21h3v2H8v-2h3v-2.57a7 7 0 0 1-6-6.93Z"/>',
   apps: '<path fill="currentColor" d="M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z"/>',
   edit: '<path fill="currentColor" d="M3 17.2V21h3.8l11-11-3.8-3.8-11 11Zm17.7-10.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8Z"/>',
 };
@@ -864,6 +871,7 @@ function evDates(e) {
   if (!e.first) return '';
   const d = (x) => X.dayName(x).replace(/^\S+ /, '') + ' ' + x.slice(0, 4);
   if (e.first === e.last) return d(e.first);
+  if (e.first.slice(0, 4) === e.last.slice(0, 4) && e.first.slice(0, 7) !== e.last.slice(0, 7)) return `${X.dayName(e.first).replace(/^\S+ /, '')} – ${d(e.last)}`;
   // Même mois : « 12 – 13 avril 2027 » (en anglais : « 12 – 13 April 2027 »).
   if (e.first.slice(0, 7) === e.last.slice(0, 7)) return `${+e.first.slice(8)} – ${d(e.last)}`;
   return `${d(e.first)} – ${d(e.last)}`;
@@ -935,8 +943,9 @@ function evRow(e) {
   const [t, c] = evStatus(e);
   return h('div', { class: 'team2 evrow' }, evLogo(e),
     h('button', { class: 'sum evopen', onclick: () => openEvent(e.id) },
-      h('b', {}, e.name || tr('Sans nom', 'Untitled')),
-      h('span', {}, [X.kindName(e), evDates(e), e.prod || tr('production à indiquer', 'production to fill in')].filter(Boolean).join(' · ')),
+      h('b', {}, kindIcon(e), e.name || tr('Sans nom', 'Untitled')),
+      evDates(e) && h('span', {}, evDates(e)),
+      h('span', { class: e.prod ? null : 'warntext' }, e.prod || tr('Production à indiquer', 'Production to fill in')),
       h('span', { class: 'chipsline' }, h('i', { class: c }, t), h('i', {}, X.count(e.teams, ['équipe', 'équipes'], ['team', 'teams'])), h('i', {}, X.count(e.orders, ['commande', 'commandes'], ['order', 'orders'])), e.lang === 'en' && h('i', {}, '🇬🇧'))),
     ibtn(I.more, tr('Autres actions pour ', 'More actions for ') + e.name, () => eventMenu(e)));
 }
@@ -1036,6 +1045,20 @@ function openTool(id) {
   document.documentElement.dataset.dir = id ? 'in' : 'out';
   document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches ? document.startViewTransition(go) : go();
 }
+// Type de projet en icône, devant le nom (court métrage = clap, comme le long). « Autre » : rien.
+function kindIcon(e) {
+  const k = X.kindOf(e)[0], p = I['k_' + (k === 'court' ? 'film' : k)];
+  if (!p || e?.kind === 'autre') return null;
+  const el = svg(p); el.classList.add('kicon'); el.setAttribute('role', 'img'); el.removeAttribute('aria-hidden'); el.setAttribute('aria-label', X.kindName(e));
+  return el;
+}
+// Lieu : nom puis adresse. Une adresse saisie d'un bloc se coupe avant le code postal.
+function placeLines(e) {
+  const split = (t) => { const m = t.match(/^(.*?)[,\s]+(\d{5}\s.*)$/); return m ? [m[1], m[2]] : [t]; };
+  const place = (e.place || '').trim(), addr = (e.address || '').trim();
+  if (place && addr && place !== addr) return [place, ...split(addr)];
+  return split(place || addr).filter(Boolean);
+}
 // Accueil du projet : chaque outil est un widget qui montre son état du moment, et s'ouvre d'un geste.
 const ring = (done, all) => h('div', { class: 'ring', style: `--p:${all ? done / all : 0}`, role: 'img', 'aria-label': tr(`${done} équipes sur ${all} ont répondu`, `${done} of ${all} teams replied`) }, h('span', {}, h('b', {}, done), h('small', {}, '/' + all)));
 function projStatus(days) {
@@ -1047,31 +1070,37 @@ function projStatus(days) {
   const n = Math.round((Date.parse(first + 'T12:00:00Z') - Date.parse(t + 'T12:00:00Z')) / 864e5);
   return [n === 1 ? tr('Demain', 'Tomorrow') : tr(`Dans ${n} jours`, `In ${n} days`), 'soon'];
 }
+// « Aujourd’hui », « Demain », sinon « Mercredi 30 ».
+function dayWord(d) {
+  const t = todayStr(), n = Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(t + 'T12:00:00Z')) / 864e5);
+  return n === 0 ? tr('Aujourd’hui', 'Today') : n === 1 ? tr('Demain', 'Tomorrow') : cap(X.dayName(d).replace(/^(\S+ \d+).*/, '$1'));
+}
 function mealsWidget() {
   const t = todayStr(), next = S.meals.find((m) => m.date >= t);
-  if (!next) return [h('p', { class: 'wbig' }, X.count(S.meals.length, ['repas', 'repas'], ['meal', 'meals'])),
+  if (!next) return [h('p', { class: 'wkick' }, tr('Terminé', 'Done')), h('p', { class: 'wbig' }, X.count(S.meals.length, ['repas', 'repas'], ['meal', 'meals'])),
     h('p', { class: 'wsub' }, X.count(Object.values(S.orders).filter((o) => o.lines?.length).length, ['commande', 'commandes'], ['order', 'orders']))];
   const vs = Rep.views(S, next), all = vs.length ? Rep.entries(S, next) : [], done = all.filter((e) => e.o).length;
   const rests = [...new Set(vs.map((v) => R(v.restaurantId)?.name).filter(Boolean))].join(' · ');
   return h('div', { class: 'wrow' }, h('div', { class: 'wtxt' },
-    h('p', { class: 'wkick' }, next.date === t ? tr('Aujourd’hui', 'Today') : tr('Prochain repas', 'Next meal')),
-    h('p', { class: 'wbig' }, next.date === t ? cap(X.slotName(next.slot)) : cap(X.mealShort(next))),
+    h('p', { class: 'wkick' }, dayWord(next.date)),
+    h('p', { class: 'wbig' }, cap(X.slotName(next.slot))),
     h('p', { class: 'wsub' + (rests ? '' : ' wwarn') }, rests || tr('Restaurant à choisir', 'Restaurant to pick'))),
   all.length > 0 && ring(done, all.length));
 }
 function regieWidget() {
   const r = S.regie, days = regieDays(S), t = todayStr(), d = days.find((x) => x >= t) || days.at(-1);
   const pax = d ? paxOf(r, d) : 0;
-  if (!pax) return [h('p', { class: 'wbig wdim' }, '—'), h('p', { class: 'wsub wwarn' }, tr('Effectif à indiquer', 'Headcount to enter'))];
+  if (!pax) return [h('p', { class: 'wkick' }, tr('Effectif', 'Headcount')), h('p', { class: 'wbig wsmall wwarn' }, tr('À indiquer', 'To enter'))];
   const rows = r.products.filter((p) => need(r, p, days, d).qty > 0), done = rows.filter((p) => r.checked[`${d}:${p.id}`]).length;
-  return [h('p', { class: 'wkick' }, d === t ? tr('Aujourd’hui', 'Today') : X.dayName(d).replace(/ \d.*/, '') + ' ' + +d.slice(8)),
+  return [h('p', { class: 'wkick' }, dayWord(d)),
     h('p', { class: 'wbig' }, String(pax), h('span', {}, tr(' pers.', ' ppl'))),
     h('div', { class: 'wbar', role: 'progressbar', 'aria-valuenow': done, 'aria-valuemax': rows.length, 'aria-label': tr('Courses', 'Shopping') }, h('i', { style: `width:${rows.length ? (100 * done) / rows.length : 0}%` })),
     h('p', { class: 'wsub' }, `${done}/${rows.length} ` + tr('achetés', 'bought'))];
 }
 function paramsWidget() {
-  if (!setupDone()) return [h('p', { class: 'wbig wsmall' }, tr('À compléter', 'To complete')), h('p', { class: 'wsub wwarn' }, tr('Production et contact', 'Production and contact'))];
-  return [h('p', { class: 'wbig wsmall' }, S.event.prod || '—'), h('p', { class: 'wsub' }, S.contact?.first ? `${S.contact.first} ${S.contact.last || ''}`.trim() : tr('Projet clôturé', 'Project closed'))];
+  if (!setupDone()) return [h('p', { class: 'wkick' }, tr('Production et contact', 'Production and contact')), h('p', { class: 'wbig wsmall wwarn' }, tr('À compléter', 'To complete'))];
+  return [h('p', { class: 'wkick' }, 'Production'), h('p', { class: 'wbig wsmall' }, S.event.prod || '—'),
+    h('p', { class: 'wsub' }, S.contact?.first ? `${S.contact.first} ${S.contact.last || ''}`.trim() : tr('Clôturé', 'Closed'))];
 }
 function viewTools() {
   const days = [...new Set(S.meals.map((m) => m.date))].sort();
@@ -1080,13 +1109,16 @@ function viewTools() {
   const body = { repas: mealsWidget, regie: regieWidget, params: paramsWidget };
   return [h('section', { class: 'hero' },
     h('span', { class: 'pill ' + cls }, h('i'), st),
-    h('h1', {}, S.event.name || tr('Sans nom', 'Untitled')),
-    h('p', {}, [X.kindName(S.event), dates, S.event.place].filter(Boolean).join(' · '))),
+    h('h1', {}, kindIcon(S.event), S.event.name || tr('Sans nom', 'Untitled')),
+    h('div', { class: 'meta' },
+      dates && h('p', { class: 'mline' }, svg(I.events), h('span', {}, dates)),
+      placeLines(S.event).length > 0 && h('a', { class: 'mline', href: X.mapsUrl(S.event.place || '', S.event.address || ''), target: '_blank', rel: 'noopener' }, svg(I.pin),
+        h('span', {}, placeLines(S.event).map((t, i) => h(i ? 'small' : 'b', {}, t)))))),
   h('div', { class: 'bento' }, TOOLS().map(([id, name, ic], i) => {
     const locked = id !== 'params' && !ok, todo = id === 'params' && !ok;
     return h('button', { class: `widget w-${id}${todo ? ' todo' : ''}`, style: `--i:${i}`, 'aria-disabled': locked ? 'true' : null, 'aria-label': name, onclick: () => openTool(id) },
       h('div', { class: 'whead' }, h('span', { class: 'wico' }, svg(ic)), h('b', {}, name), svg(locked ? ICONS.lock : I.next)),
-      h('div', { class: 'wbody' }, locked ? h('p', { class: 'wsub' }, tr('Après les paramètres', 'After the settings')) : body[id]()));
+      h('div', { class: 'wbody' }, locked ? null : body[id]()));
   }))];
 }
 // En-tête : sur la liste, la marque ; dans un projet, le titre ramène un niveau plus haut (outil → outils → projets).
@@ -1098,7 +1130,7 @@ function header(out) {
   // Production pas encore indiquée : la marque de l'application à la place d'un logo.
   return h('header', { class: 'top' }, h('button', { class: 'logo markbtn', 'aria-label': 'Crewbase', onclick: () => { if (!tool || tool === 'params' || (tool === 'repas' && tab === 'repas' && !restId) || (tool === 'regie' && rtab === 'courses')) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; rtab = 'courses'; restId = null; openRow = null; render(); scrollTo(0, 0); } }, mark()),
     h('button', { class: 'ttl', title: tool ? tr('Outils du projet', 'Project tools') : tr('Tous les projets', 'All projects'), onclick: up },
-      h('b', {}, tool ? toolName : S.event?.prod?.trim() || tr('Projets', 'Projects')), h('span', {}, tool ? S.event?.name || tr('Sans nom', 'Untitled') : tr('Tous les projets', 'All projects'))),
+      h('b', {}, tool ? toolName : S.event?.prod?.trim() || tr('Projets', 'Projects')), h('span', {}, tool ? S.event?.name || tr('Sans nom', 'Untitled') : tr('Changer de projet', 'Switch project'))),
     out && (tool ? ibtn(I.apps, tr('Outils du projet', 'Project tools'), up, 'ghost') : ibtn(I.events, tr('Tous les projets', 'All projects'), goHome, 'ghost')),
     logout);
 }
