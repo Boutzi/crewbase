@@ -948,31 +948,57 @@ function newEvent(from = '') {
 }
 function eventMenu(e) {
   dialog(e.name || tr('Sans nom', 'Untitled'), (close) => [
-    h('p', { class: 'mute' }, [evDates(e), X.count(e.teams, ['équipe', 'équipes'], ['team', 'teams']), X.count(e.orders, ['commande', 'commandes'], ['order', 'orders'])].filter(Boolean).join(' · ')),
+    evDates(e) && h('p', { class: 'mline' }, svg(I.events), h('span', {}, evDates(e))),
     h('button', { class: 'go wide', onclick: () => { close(); openEvent(e.id); } }, tr('Ouvrir', 'Open')),
-    h('button', { class: 'wide', onclick: () => { close(); newEvent(e.id); } }, svg(I.copy), tr('Dupliquer…', 'Duplicate…')),
-    h('hr'),
-    h('button', { class: 'wide danger', onclick: async () => {
+    h('div', { class: 'menulist' },
+    h('button', { onclick: () => { close(); newEvent(e.id); } }, tr('Dupliquer', 'Duplicate')),
+    h('button', { class: 'danger', onclick: async () => {
       if (!confirm(tr(`Supprimer « ${e.name} » ?\n\nSes réglages, ses ${e.teams} équipes, leurs liens et ses ${e.orders} commandes seront effacés définitivement.`, `Delete “${e.name}”?\n\nIts settings, its ${e.teams} teams, their links and its ${e.orders} orders will be permanently erased.`))) return;
       if (!confirm(tr('Dernière confirmation : supprimer définitivement ? Pense à télécharger une sauvegarde avant si tu en as besoin.', 'Last confirmation: delete permanently? Download a backup first if you need one.'))) return;
       try { events = await api(`admin/e/${encodeURIComponent(e.id)}`, { method: 'DELETE' }); close(); toast(tr('Projet supprimé', 'Project deleted')); renderHome(); }
       catch (x) { toast(x.message); }
-    } }, tr('Supprimer le projet', 'Delete the project'))]);
+    } }, tr('Supprimer le projet', 'Delete the project')))]);
 }
 // Logo de la production du projet (sans logo envoyé : celui d'Arkane, comme sur les pages du projet).
 // Autre production sans logo : ses initiales.
 const evLogo = (e) => !e.prod?.trim() ? h('span', { class: 'evlogo initials', 'aria-hidden': 'true' }, '?') : e.logo || isArkane(e.prod)
   ? h('img', { class: 'evlogo' + (!e.logo || e.logoInv ? ' inv' : ''), src: e.logo ? '/api/photo/' + e.logo : '/logo_arkane_media.webp', alt: e.prod || 'Arkane Média', loading: 'lazy' })
   : h('span', { class: 'evlogo initials', 'aria-hidden': 'true' }, e.prod.trim().split(/\s+/).filter((w) => /^\p{Lu}/u.test(w) || w.length > 3).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || e.prod.trim()[0].toUpperCase());
+// Statut d'un projet de la liste : pastille comme sur l'accueil du projet.
+function evState(e) {
+  const t = todayStr();
+  if (e.closed) return [tr('Clôturé', 'Closed'), 'off'];
+  if (!e.first) return [tr('Sans date', 'No dates'), 'off'];
+  if (e.last < t) return [tr('Terminé', 'Finished'), 'off'];
+  if (e.first <= t) return [tr('En cours', 'Ongoing'), 'live'];
+  const n = Math.round((Date.parse(e.first + 'T12:00:00Z') - Date.parse(t + 'T12:00:00Z')) / 864e5);
+  return [n === 1 ? tr('Demain', 'Tomorrow') : tr(`Dans ${n} jours`, `In ${n} days`), 'soon'];
+}
+const evMore = (e) => h('button', { type: 'button', class: 'ib ghost evmore', 'aria-label': tr('Actions pour ', 'Actions for ') + (e.name || ''), onclick: (x) => { x.stopPropagation(); eventMenu(e); } }, svg(I.more));
+// Projet mis en avant : en cours, ou le prochain.
+function evFeature(e) {
+  const [t, c] = evState(e);
+  return h('div', { class: 'evfeat', role: 'button', tabindex: 0, onclick: () => openEvent(e.id), onkeydown: (x) => x.key === 'Enter' && openEvent(e.id) },
+    h('div', { class: 'evtop' }, h('span', { class: 'pill ' + c }, h('i'), t), evMore(e)),
+    h('h2', {}, kindIcon(e), e.name || tr('Sans nom', 'Untitled')),
+    h('div', { class: 'meta' },
+      evDates(e) && h('p', { class: 'mline' }, svg(I.events), h('span', {}, evDates(e))),
+      h('p', { class: 'mline' + (e.prod ? '' : ' warntext') }, svg(I.users), h('span', {}, e.prod || tr('Production à indiquer', 'Production to fill in')))),
+    h('div', { class: 'evstats' },
+      h('div', {}, h('b', {}, String(e.teams)), h('span', {}, X.count(e.teams, ['équipe', 'équipes'], ['team', 'teams']).replace(/^\d+\s/, ''))),
+      h('div', {}, h('b', {}, String(e.orders)), h('span', {}, X.count(e.orders, ['commande', 'commandes'], ['order', 'orders']).replace(/^\d+\s/, ''))),
+      e.lang === 'en' && h('div', {}, h('b', {}, '🇬🇧'), h('span', {}, 'English'))),
+    h('span', { class: 'evgo' }, tr('Ouvrir', 'Open'), svg(I.next)));
+}
+// Autres projets : une ligne compacte.
 function evRow(e) {
-  const [t, c] = evStatus(e);
-  return h('div', { class: 'team2 evrow' }, evLogo(e),
-    h('button', { class: 'sum evopen', onclick: () => openEvent(e.id) },
-      h('b', {}, kindIcon(e), e.name || tr('Sans nom', 'Untitled')),
-      evDates(e) && h('span', {}, evDates(e)),
-      h('span', { class: e.prod ? null : 'warntext' }, e.prod || tr('Production à indiquer', 'Production to fill in')),
-      h('span', { class: 'chipsline' }, h('i', { class: c }, t), h('i', {}, X.count(e.teams, ['équipe', 'équipes'], ['team', 'teams'])), h('i', {}, X.count(e.orders, ['commande', 'commandes'], ['order', 'orders'])), e.lang === 'en' && h('i', {}, '🇬🇧'))),
-    ibtn(I.more, tr('Autres actions pour ', 'More actions for ') + e.name, () => eventMenu(e)));
+  const [t, c] = evState(e), k = kindIcon(e);
+  return h('div', { class: 'evline', role: 'button', tabindex: 0, onclick: () => openEvent(e.id), onkeydown: (x) => x.key === 'Enter' && openEvent(e.id) },
+    h('span', { class: 'evico' }, k || h('span', {}, (e.name || '?').trim()[0].toUpperCase())),
+    h('span', { class: 'sum' }, h('b', {}, e.name || tr('Sans nom', 'Untitled')),
+      h('span', {}, [evDates(e), e.prod].filter(Boolean).join(' · ') || tr('Production à indiquer', 'Production to fill in'))),
+    h('span', { class: 'evst ' + c }, t),
+    evMore(e));
 }
 // Filtres de l'accueil : année (du premier jour), production, famille de type. Vides = tout.
 const homeFilter = { year: '', prod: '', type: '' };
@@ -981,7 +1007,7 @@ const evProd = (e) => e.prod?.trim() || tr('Sans production', 'No production');
 function filterBar() {
   const years = [...new Set(events.map(evYear).filter(Boolean))].sort().reverse(), prods = [...new Set(events.map(evProd))].sort((a, b) => a.localeCompare(b));
   const fams = X.FAMILIES.filter(([f]) => events.some((e) => X.familyOf(e) === f));
-  if (years.length < 2 && prods.length < 2 && fams.length < 2) return null;
+  if (events.length < 4 || (years.length < 2 && prods.length < 2 && fams.length < 2)) return null;
   const chip = (key, v, label) => h('button', { class: 'chip', 'aria-pressed': String(homeFilter[key] === v), onclick: () => { homeFilter[key] = homeFilter[key] === v ? '' : v; renderHome(); } }, label);
   return h('div', { class: 'filters' },
     years.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': tr('Année', 'Year') }, chip('year', '', tr('Toutes les années', 'All years')), years.map((y) => chip('year', y, y))),
@@ -998,10 +1024,11 @@ function renderHome() {
   const now = shown.filter((e) => !done(e)), past = shown.filter(done);
   const page = [h('div', { class: 'lockrow title' }, h('h1', {}, tr('Projets', 'Projects')), h('button', { class: 'go small', onclick: () => newEvent() }, svg(I.plus), tr('Nouveau', 'New'))),
     filterBar(),
-    !events.length && empty(tr('Aucun projet', 'No projects'), tr('Crée ton premier projet pour commencer.', 'Create your first project to get started.')),
+    !events.length && empty(tr('Aucun projet', 'No projects'), null, h('button', { class: 'go', onclick: () => newEvent() }, svg(I.plus), tr('Nouveau projet', 'New project'))),
     events.length > 0 && !shown.length && empty(tr('Aucun projet pour ce filtre', 'No projects for this filter')),
-    now.length > 0 && [h('h3', { class: 'sect' }, tr('En cours et à venir', 'Ongoing and upcoming')), h('div', { class: 'card list' }, now.map(evRow))],
-    past.length > 0 && [h('h3', { class: 'sect' }, tr('Passés', 'Past')), h('div', { class: 'card list' }, past.map(evRow))],
+    now.length > 0 && evFeature(now[0]),
+    now.length > 1 && [h('p', { class: 'kicker sect2' }, tr('À venir', 'Upcoming')), h('div', { class: 'card list evlist' }, now.slice(1).map(evRow))],
+    past.length > 0 && [h('p', { class: 'kicker sect2' }, tr('Passés', 'Past')), h('div', { class: 'card list evlist' }, past.map(evRow))],
     h('div', { class: 'homelang' }, langSeg(renderHome)),
     h('button', { class: 'link signout', onclick: logout }, tr('Se déconnecter', 'Sign out'))];
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, page)].flat(Infinity).filter(Boolean));
