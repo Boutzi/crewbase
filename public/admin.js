@@ -378,22 +378,24 @@ function pasteMenu(r) {
 }
 function addItem(r) {
   dialog(tr('Ajouter un article', 'Add an item'), (close) => {
-    const c = h('input', { list: 'cats', value: r.sections[0]?.name || 'Plats' }), n = h('input', {}), p = h('input', { inputmode: 'decimal', placeholder: tr('Ex. 7,50', 'E.g. 7.50') });
-    return [h('label', {}, tr('Catégorie', 'Category'), c, h('datalist', { id: 'cats' }, r.sections.map((s) => h('option', { value: s.name })))), h('label', {}, tr("Nom de l'article", 'Item name'), n), h('label', {}, tr('Prix (€)', 'Price (€)'), p),
+    const c = h('input', { list: 'cats', value: r.sections[0]?.name || 'Plats' }), n = h('input', { autofocus: true }), p = h('input', { inputmode: 'decimal', placeholder: tr('Ex. 7,50', 'E.g. 7.50') });
+    return [h('label', {}, tr("Nom de l'article", 'Item name'), n), h('div', { class: 'two' }, h('label', {}, tr('Prix (€)', 'Price (€)'), p), h('label', {}, tr('Rubrique', 'Section'), c)), h('datalist', { id: 'cats' }, r.sections.map((s) => h('option', { value: s.name }))),
       h('button', { class: 'go wide', onclick: async () => {
         if (!n.value.trim() || !c.value.trim()) return toast(tr('Indique une catégorie et un nom', 'Enter a category and a name'));
         if (await inRest(r.id, (x) => addTo(x, c.value.trim(), [{ id: uid(), name: n.value.trim(), desc: '', price: num(p.value), groups: [], out: false }]), tr('Article ajouté', 'Item added'))) close();
-      } }, tr('Ajouter', 'Add'))];
+      } }, tr('Ajouter', 'Add')),
+      h('button', { class: 'wide', onclick: () => { close(); pasteMenu(r); } }, tr('Coller une liste de plats', 'Paste a list of dishes'))];
   });
 }
 function editItem(r, item) {
   dialog(tr("Modifier l'article", 'Edit item'), (close) => {
     const n = h('input', { value: item.name }), d = h('input', { value: item.desc }), p = h('input', { value: item.price ? String(item.price).replace('.', ',') : '', inputmode: 'decimal' });
     const each = (x, fn) => x.sections.forEach((s) => { const i = s.items.findIndex((y) => y.id === item.id); if (i >= 0) fn(s.items, i); });
-    return [h('label', {}, tr('Nom', 'Name'), n), h('label', {}, 'Description', d), h('label', {}, tr('Prix (€)', 'Price (€)'), p),
+    return [h('label', {}, tr('Nom', 'Name'), n), h('label', {}, tr('Prix (€)', 'Price (€)'), p), h('label', {}, 'Description', d),
       h('button', { class: 'go wide', onclick: async () => { if (!n.value.trim()) return toast(tr('Indique un nom', 'Enter a name')); if (await inRest(r.id, (x) => each(x, (a, i) => Object.assign(a[i], { name: n.value.trim(), desc: d.value.trim(), price: num(p.value) })))) close(); } }, tr('Enregistrer', 'Save')),
-      h('button', { class: 'wide', onclick: async () => { if (await inRest(r.id, (x) => each(x, (a, i) => (a[i].hidden = !item.hidden)), item.hidden ? tr('Article affiché', 'Item shown') : tr('Article masqué', 'Item hidden'))) close(); } }, item.hidden ? tr('Afficher aux équipes', 'Show to teams') : tr('Masquer aux équipes', 'Hide from teams')),
-      h('button', { class: 'wide danger', onclick: async () => { if (confirm(tr(`Supprimer « ${item.name} » ?`, `Delete “${item.name}”?`)) && await inRest(r.id, (x) => { each(x, (a, i) => a.splice(i, 1)); x.sections = x.sections.filter((s) => s.items.length); }, tr('Article supprimé', 'Item deleted'))) close(); } }, tr('Supprimer', 'Delete'))];
+      h('div', { class: 'menulist' },
+      h('button', { onclick: async () => { if (await inRest(r.id, (x) => each(x, (a, i) => (a[i].hidden = !item.hidden)), item.hidden ? tr('Article affiché', 'Item shown') : tr('Article masqué', 'Item hidden'))) close(); } }, item.hidden ? tr('Afficher aux équipes', 'Show to teams') : tr('Masquer aux équipes', 'Hide from teams')),
+      h('button', { class: 'danger', onclick: async () => { if (confirm(tr(`Supprimer « ${item.name} » ?`, `Delete “${item.name}”?`)) && await inRest(r.id, (x) => { each(x, (a, i) => a.splice(i, 1)); x.sections = x.sections.filter((s) => s.items.length); }, tr('Article supprimé', 'Item deleted'))) close(); } }, tr('Supprimer l’article', 'Delete the item')))];
   });
 }
 async function importCsv(r, file) {
@@ -439,35 +441,48 @@ function restList() {
       const items = itemsOf(x).filter((i) => !i.hidden), out = items.filter((i) => i.out).length;
       const used = S.meals.filter((m) => m.services.some((s) => s.restaurantId === x.id)).length;
       return h('button', { class: 'rrow', onclick: () => { restId = x.id; restSub = 'carte'; q = ''; render(); scrollTo(0, 0); } },
-        h('span', { class: 'sum' }, h('b', {}, x.name), h('span', {}, x.address || tr('⚠️ Adresse à compléter', '⚠️ Address missing')),
+        h('span', { class: 'sum' }, h('b', {}, x.name), h('span', { class: x.address ? null : 'warntext' }, x.address || tr('Adresse à compléter', 'Address missing')),
           h('span', { class: 'chipsline' }, h('i', {}, X.count(items.length, ['plat', 'plats'], ['dish', 'dishes'])), out > 0 && h('i', { class: 'red' }, tr(`${out} indispo.`, `${out} unavail.`)), used > 0 && h('i', {}, X.count(used, ['repas', 'repas'], ['meal', 'meals'])))),
         h('span', { class: 'chev', 'aria-hidden': 'true' }));
     })) : empty(tr('Aucun restaurant', 'No restaurant'))];
 }
+let rfilter = 'all'; // Carte : tout, indisponibles, masqués
 function restMenu(r) {
   const search = h('input', { type: 'search', value: q, placeholder: tr('Chercher un plat', 'Search a dish'), 'aria-label': tr('Chercher un plat', 'Search a dish'),
     oninput: (e) => { e.stopPropagation(); q = e.target.value; const pos = e.target.selectionStart; render(); const s = root.querySelector('.search input'); s?.focus(); s?.setSelectionRange(pos, pos); } });
-  const k = q.trim().toLowerCase(), match = (i) => !k || i.name.toLowerCase().includes(k);
-  const rupture = (i) => sw(!i.out, (on) => inRest(r.id, (x) => (X.findItem(x, i.id).out = !on), null), (i.out ? tr('Rendre disponible ', 'Make available ') : tr('Rendre indisponible ', 'Make unavailable ')) + i.name);
+  const all = itemsOf(r), nOut = all.filter((i) => i.out && !i.hidden).length, nHid = all.filter((i) => i.hidden).length;
+  if ((rfilter === 'out' && !nOut) || (rfilter === 'hid' && !nHid)) rfilter = 'all';
+  const k = q.trim().toLowerCase();
+  const match = (i) => (!k || i.name.toLowerCase().includes(k)) && (rfilter === 'all' || (rfilter === 'out' ? i.out && !i.hidden : i.hidden));
+  const filtering = !!k || rfilter !== 'all';
+  const rupture = (i) => sw(!i.out, (on) => inRest(r.id, (x) => (X.findItem(x, i.id).out = !on), on ? tr('Disponible', 'Available') : tr('Indisponible', 'Unavailable')), (i.out ? tr('Rendre disponible ', 'Make available ') : tr('Rendre indisponible ', 'Make unavailable ')) + i.name);
   const secs = r.sections.map((s) => ({ s, items: s.items.filter(match) })).filter((x) => x.items.length);
-  const groups = r.groups.map((g) => ({ g, choices: g.choices.filter((c) => !c.none && (!k || c.name.toLowerCase().includes(k))) })).filter((x) => x.choices.length);
-  const fold = (id, title, meta, kids) => h('details', { class: 'card fold', open: !!k || openSecs.has(id), ontoggle: (e) => (e.target.open ? openSecs.add(id) : openSecs.delete(id)) },
-    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, title), h('span', {}, meta))), kids);
+  const groups = rfilter === 'hid' ? [] : r.groups.map((g) => ({ g, choices: g.choices.filter((c) => !c.none && (!k || c.name.toLowerCase().includes(k)) && (rfilter !== 'out' || c.out)) })).filter((x) => x.choices.length);
+  const fold = (id, title, meta, kids) => h('details', { class: 'card fold rsec', open: filtering || openSecs.has(id), ontoggle: (e) => (e.target.open ? openSecs.add(id) : openSecs.delete(id)) },
+    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, title), meta)), kids);
+  const meta = (n, out, extra) => h('span', { class: 'rmeta' }, h('span', {}, X.count(n, ['article', 'articles'], ['item', 'items'])), extra && h('span', {}, extra), out > 0 && h('span', { class: 'tag red' }, tr(`${out} indispo.`, `${out} unavail.`)));
+  const chip = (id, label, n) => h('button', { class: 'chip', 'aria-pressed': String(rfilter === id), onclick: () => { rfilter = id; render(); } }, label, n != null && h('span', { class: 'cnt' }, String(n)));
   return [
-    h('div', { class: 'search' }, svg(I.search), search),
-    h('div', { class: 'acts2' }, h('button', { class: 'go', onclick: () => addItem(r) }, svg(I.plus), tr('Article', 'Item')), h('button', { onclick: () => pasteMenu(r) }, tr('Coller une liste', 'Paste a list'))),
-    !secs.length && !groups.length && empty(k ? tr('Aucun plat trouvé', 'No dish found') : tr('Carte vide', 'Empty menu')),
+    h('div', { class: 'rtools' }, h('div', { class: 'search' }, svg(I.search), search),
+      h('button', { class: 'go addround', 'aria-label': tr('Ajouter un article', 'Add an item'), onclick: () => addItem(r) }, svg(I.plus))),
+    (nOut || nHid) ? h('div', { class: 'chips rchips' }, chip('all', tr('Tout', 'All'), all.length - nHid), nOut > 0 && chip('out', tr('Indisponibles', 'Unavailable'), nOut), nHid > 0 && chip('hid', tr('Masqués', 'Hidden'), nHid)) : null,
+    !secs.length && !groups.length && empty(filtering ? tr('Aucun plat', 'No dish') : tr('Carte vide', 'Empty menu'), null,
+      !filtering && h('button', { class: 'go', onclick: () => pasteMenu(r) }, tr('Coller une liste de plats', 'Paste a list of dishes'))),
     secs.map(({ s, items }) => {
       const out = s.items.filter((i) => i.out && !i.hidden).length;
-      return fold(s.id, s.name + (s.slot ? ` (${X.slotName(s.slot)})` : s.days ? tr(' (jour précis)', ' (set day)') : ''), [X.count(s.items.length, ['article', 'articles'], ['item', 'items']), s.extra && tr('boissons', 'drinks'), out && tr(`${out} indispo.`, `${out} unavail.`)].filter(Boolean).join(' · '),
-        [!k && h('div', { class: 'kind' }, [[false, tr('🍽️ Plats', '🍽️ Dishes')], [true, tr('🥤 Boissons', '🥤 Drinks')]].map(([v, t]) => h('button', { class: 'slotbtn', 'aria-pressed': String(!!s.extra === v),
+      const when = s.slot ? cap(X.slotName(s.slot)) : s.days ? tr('Certains jours', 'Some days') : '';
+      return fold(s.id, s.name, meta(s.items.filter((i) => !i.hidden).length, out, [s.extra && tr('Boissons', 'Drinks'), when].filter(Boolean).join(' · ')),
+        [!filtering && h('div', { class: 'seg mini', role: 'group', 'aria-label': tr('Type de rubrique', 'Section type') }, [[false, tr('Plats', 'Dishes')], [true, tr('Boissons', 'Drinks')]].map(([v, t]) => h('button', { 'aria-pressed': String(!!s.extra === v),
           onclick: () => !!s.extra !== v && inRest(r.id, (x) => { const y = x.sections.find((z) => z.id === s.id); y.extra = v; }, null) }, t))),
-        items.map((i) => h('div', { class: 'item' + (i.hidden ? ' off' : '') },
-          h('button', { class: 'nm', 'aria-label': tr('Modifier ', 'Edit ') + i.name, onclick: () => editItem(r, i) }, h('span', {}, i.name), h('span', { class: 'mute' }, [i.price ? X.euro(i.price) : tr('Sans prix', 'No price'), i.hidden && tr('masqué', 'hidden'), i.out && tr('indisponible', 'unavailable')].filter(Boolean).join(' · '))),
+        items.map((i) => h('div', { class: 'item ritem' + (i.hidden ? ' off' : '') + (i.out ? ' isout' : '') },
+          h('button', { class: 'nm', 'aria-label': tr('Modifier ', 'Edit ') + i.name, onclick: () => editItem(r, i) },
+            h('span', { class: 'iname' }, i.name),
+            (i.out || i.hidden) && h('span', { class: 'istate' }, i.hidden ? tr('Masqué', 'Hidden') : tr('Indisponible', 'Unavailable'))),
+          h('span', { class: 'iprice' + (i.price ? '' : ' none') }, i.price ? X.euro(i.price) : '—'),
           rupture(i)))]);
     }),
-    groups.map(({ g, choices }) => fold('g' + g.id, tr('Options : ', 'Options: ') + g.name, X.count(choices.length, ['choix', 'choix'], ['choice', 'choices']),
-      choices.map((c) => h('div', { class: 'item' }, h('span', { class: 'nm' }, h('span', {}, c.name), c.out && h('span', { class: 'mute' }, tr('indisponible', 'unavailable'))),
+    groups.map(({ g, choices }) => fold('g' + g.id, g.name, meta(choices.length, choices.filter((c) => c.out).length, tr('Options', 'Options')),
+      choices.map((c) => h('div', { class: 'item ritem' + (c.out ? ' isout' : '') }, h('span', { class: 'nm' }, h('span', { class: 'iname' }, c.name), c.out && h('span', { class: 'istate' }, tr('Indisponible', 'Unavailable'))),
         sw(!c.out, (on) => inRest(r.id, (x) => (x.groups.find((y) => y.id === g.id).choices.find((y) => y.name === c.name).out = !on), null), c.name))))),
   ];
 }
@@ -491,7 +506,9 @@ function viewRest() {
   const r = R(restId);
   if (!r) return restList();
   return [h('div', { class: 'crumb' }, h('button', { class: 'link', onclick: () => { if (!leave()) return; restId = null; render(); scrollTo(0, 0); } }, svg(I.back), 'Restaurants')),
-    h('h1', {}, r.name), r.address ? h('p', { class: 'mute' }, r.address) : h('p', { class: 'warntext' }, tr('⚠️ Adresse à compléter dans Infos', '⚠️ Address missing: add it in Info')),
+    h('h1', { class: 'rtitle' }, r.name),
+    r.address ? h('a', { class: 'mline raddr', href: X.mapsUrl(r.name, r.address), target: '_blank', rel: 'noopener' }, svg(I.pin), h('span', {}, r.address))
+      : h('button', { type: 'button', class: 'mline raddr warntext', onclick: () => { restSub = 'infos'; render(); } }, svg(I.pin), h('span', {}, tr('Adresse à compléter', 'Address missing'))),
     seg([['carte', `${tr('Carte', 'Menu')} · ${itemsOf(r).filter((i) => !i.hidden).length}`], ['infos', tr('Infos', 'Info')]], restSub, (v) => { if (!leave()) return; restSub = v; render(); }),
     restSub === 'infos' ? restInfo(r) : restMenu(r)];
 }
