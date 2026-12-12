@@ -146,7 +146,11 @@ const svcLine = (v, m) => [R(v.restaurantId)?.name || tr('Aucun restaurant', 'No
 function serviceFields(sv, m, onChange) {
   const f = {}, timeText = h('span', {}), pickText = h('span', {});
   f.restaurantId = h('select', { onchange: onChange }, h('option', { value: '' }, tr('Aucun (service masqué)', 'None (sitting hidden)')), S.restaurants.map((x) => h('option', { value: x.id, selected: x.id === sv.restaurantId }, x.name)));
-  f.mode = h('select', { onchange: () => sync() }, MODES().map(([v, t]) => h('option', { value: v, selected: v === (sv.mode || '') }, t)));
+  const modeSeg = h('div', { class: 'seg mode', role: 'radiogroup', 'aria-label': 'Mode' });
+  f.mode = { value: sv.mode || '' };
+  const drawMode = () => modeSeg.replaceChildren(...MODES().map(([v, t]) => h('button', { type: 'button', role: 'radio', 'aria-pressed': String(f.mode.value === v), 'aria-checked': String(f.mode.value === v),
+    onclick: () => { if (f.mode.value === v) return; f.mode.value = v; drawMode(); sync(); markDirty(); modeSeg.dispatchEvent(new Event('change', { bubbles: true })); } }, t)));
+  drawMode();
   f.time = h('input', { type: 'time', value: sv.time || '', onchange: onChange });
   f.duration = h('select', {}, MINS.map((n) => h('option', { value: n, selected: n === X.durationOf({ ...sv, slot: m.slot }) }, !n ? tr('Non précisée', 'Not set') : n < 60 ? n + ' min' : X.hour(`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`))));
   f.deadline = h('input', { type: 'time', value: sv.deadline || '' });
@@ -161,7 +165,7 @@ function serviceFields(sv, m, onChange) {
   };
   sync();
   return {
-    el: [h('div', { class: 'two' }, h('label', {}, 'Restaurant', f.restaurantId), h('label', {}, 'Mode', f.mode)),
+    el: [h('label', {}, 'Restaurant', f.restaurantId), modeSeg,
       h('div', { class: 'two' }, h('label', {}, timeText, f.time), h('label', {}, tr('Durée', 'Duration'), f.duration)),
       h('div', { class: 'two' }, h('label', {}, tr('Commande avant', 'Order before'), f.deadline), pickup),
       h('label', {}, tr('Info pour les équipes', 'Info for the teams'), f.info)],
@@ -170,9 +174,12 @@ function serviceFields(sv, m, onChange) {
 }
 // Un service, replié sur son résumé, déplié pour le modifier. Le résumé suit la saisie.
 function serviceCard(n, s, m, open, extra) {
-  const line = h('span', {}, svcLine(s.read(), m));
-  const d = h('details', { class: 'card svc', open, oninput: () => (line.textContent = svcLine(s.read(), m)), onchange: () => (line.textContent = svcLine(s.read(), m)) },
-    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, tr('Service ', 'Sitting ') + n), line)), s.el, extra);
+  const name = h('b', {}), line = h('span', {});
+  const upd = () => { const v = s.read(); name.textContent = R(v.restaurantId)?.name || tr('Aucun restaurant', 'No restaurant');
+    line.textContent = v.restaurantId ? [modeName(v), v.time && X.span({ ...v, slot: m.slot }, v.time), v.deadline && tr('avant ', 'by ') + X.hour(v.deadline)].filter(Boolean).join(' · ') : tr('Service masqué', 'Sitting hidden'); };
+  upd();
+  const d = h('details', { class: 'card svcard', open, oninput: upd, onchange: upd },
+    h('summary', {}, h('span', { class: 'svcn' }, String(n)), h('div', { class: 'sum' }, name, line)), s.el, extra);
   return d;
 }
 // Équipes du repas et service de chacune. svcs() : les champs des services affichés.
@@ -185,13 +192,14 @@ function teamPicker(m, svcs) {
   const flip = (id, k) => { const l = mine(id); a[id] = l.includes(k) ? (l.length > 1 ? l.filter((x) => x !== k) : l) : [...l, k].sort(); touch(); };
   const draw = () => {
     count.textContent = tr(`${sel.size} sur ${S.services.length}`, `${sel.size} of ${S.services.length}`);
-    box.replaceChildren(...S.services.map((t) => h('div', { class: 'team' },
-      h('div', { class: 'tline' }, h('b', {}, t.name), sw(sel.has(t.id), (on) => { on ? sel.add(t.id) : sel.delete(t.id); touch(); }, (sel.has(t.id) ? tr('Retirer ', 'Remove ') : tr('Inviter ', 'Invite ')) + t.name)),
+    box.replaceChildren(...S.services.map((t) => h('div', { class: 'team mteam' + (sel.has(t.id) ? '' : ' out') },
+      h('b', {}, t.name),
       sel.has(t.id) && svcs().length > 1 && h('div', { class: 'svcpick', role: 'group', 'aria-label': tr('Services de ', 'Sittings of ') + t.name },
-        svcs().map((_, i) => h('button', { type: 'button', 'aria-pressed': String(mine(t.id).includes(i + 1)), title: tip(i + 1), onclick: () => flip(t.id, i + 1) }, `S${i + 1}`))))));
+        svcs().map((_, i) => h('button', { type: 'button', 'aria-pressed': String(mine(t.id).includes(i + 1)), 'aria-label': tr('Service ', 'Sitting ') + (i + 1) + (tip(i + 1) ? ' · ' + tip(i + 1) : ''), title: tip(i + 1), onclick: () => flip(t.id, i + 1) }, String(i + 1)))),
+      sw(sel.has(t.id), (on) => { on ? sel.add(t.id) : sel.delete(t.id); touch(); }, (sel.has(t.id) ? tr('Retirer ', 'Remove ') : tr('Inviter ', 'Invite ')) + t.name))));
   };
   draw();
-  const el = h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, tr('Équipes', 'Teams')), count), h('button', { type: 'button', class: 'link', onclick: () => { S.services.forEach((t) => sel.add(t.id)); touch(); } }, tr('Tout cocher', 'Select all'))),
+  const el = h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, tr('Équipes', 'Teams')), count), sel.size < S.services.length && h('button', { type: 'button', class: 'small', onclick: () => { S.services.forEach((t) => sel.add(t.id)); touch(); } }, tr('Toutes', 'All'))),
     S.services.length ? box : h('p', { class: 'mute' }, tr('Aucune équipe', 'No teams')));
   return { el, draw, value: () => ({ teams: [...sel], assign: Object.fromEntries([...sel].map((t) => [t, mine(t)]).filter(([, l]) => l.join() !== '1')) }) };
 }
@@ -313,7 +321,7 @@ function mealSettings(m) {
     list.forEach((s, i) => { if (!cards[i]) cards[i] = serviceCard(i + 1, s, m, i ? !m.services[i] : !m.services[0].restaurantId); });
     cards.length = list.length;
     const last = list.length - 1;
-    box.replaceChildren(...cards.map((c, i) => { c.querySelector('.rm')?.remove(); if (i && i === last) c.append(h('button', { type: 'button', class: 'link danger rm', onclick: () => { list.pop(); markDirty(); drawSvcs(); redraw(); } }, tr(`Retirer le service ${i + 1}`, `Remove sitting ${i + 1}`))); return c; }),
+    box.replaceChildren(...cards.map((c, i) => { c.querySelector('.rm')?.remove(); if (i && i === last) c.append(h('button', { type: 'button', class: 'wide danger rm', onclick: () => { list.pop(); markDirty(); drawSvcs(); redraw(); } }, tr(`Retirer le service ${i + 1}`, `Remove sitting ${i + 1}`))); return c; }),
       list.length < X.MAX_SVC && h('button', { type: 'button', class: 'dashed', onclick: () => { list.push(serviceFields(list.at(-1).read(), m, redraw)); markDirty(); drawSvcs(); redraw(); } }, svg(I.plus), tr(`Ajouter un service ${list.length + 1}`, `Add sitting ${list.length + 1}`)));
   };
   drawSvcs();
