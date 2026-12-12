@@ -660,7 +660,7 @@ function viewExports() {
   if (!days.includes(day)) day = days.includes(today()) ? today() : days[0];
   const t = Rep.debrief(S, day);
   return [h('h1', {}, 'Exports'),
-    h('div', { class: 'picker' }, h('div', { class: 'chips' }, days.map((d) => h('button', { class: 'chip', 'aria-pressed': String(d === day), onclick: () => { day = d; render(); } }, X.dayName(d).replace(/ \d.*/, '') + ' ' + +d.slice(8))))),
+    h('div', { class: 'picker' }, h('div', { class: 'chips' }, days.map((d) => h('button', { class: 'chip', 'aria-pressed': String(d === day), onclick: () => { day = d; render(); } }, X.dayChip(d))))),
     h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, tr('Debrief', 'Debrief')), h('span', {}, X.dayName(day))), h('button', { class: 'go small', onclick: () => copy(t) }, svg(I.copy), tr('Copier', 'Copy'))),
       h('pre', { id: 'debrief', class: 'txtbox' }, t)),
     h('div', { class: 'card' }, h('h3', {}, tr('Bilan du projet', 'Project report')),
@@ -687,7 +687,7 @@ function daysCard() {
     if ((n || set) && !confirm(tr(`Retirer le repas ${X.dayName(d).toLowerCase()} ${slot} ?`, `Remove ${X.dayName(d)}, ${X.slotName(slot)}?`) + warn)) return;
     change((c) => (c.meals = c.meals.filter((x) => x.id !== id)), null);
   };
-  const short = (d) => { const [w, n] = X.dayName(d).split(' '); return [w.slice(0, 3) + '.', n]; };
+  const short = (d) => [X.wd(d), String(+d.slice(8))];
   return h('div', { class: 'card' }, h('h3', {}, tr('Repas', 'Meals')),
     h('div', { class: 'mealgrid', role: 'table' },
       h('div', { class: 'mgrow mghead', role: 'row' }, h('span', { role: 'columnheader' }), X.SLOTS.map((slot) => h('span', { role: 'columnheader' }, cap(X.slotName(slot))))),
@@ -1134,7 +1134,7 @@ function projStatus(days) {
 // « Aujourd’hui », « Demain », sinon « Mercredi 30 ».
 function dayWord(d) {
   const t = todayStr(), n = Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(t + 'T12:00:00Z')) / 864e5);
-  return n === 0 ? tr('Aujourd’hui', 'Today') : n === 1 ? tr('Demain', 'Tomorrow') : cap(X.dayName(d).replace(/^(\S+ \d+).*/, '$1'));
+  return n === 0 ? tr('Aujourd’hui', 'Today') : n === 1 ? tr('Demain', 'Tomorrow') : X.dayChip(d);
 }
 function mealsWidget() {
   const t = todayStr(), next = S.meals.find((m) => m.date >= t);

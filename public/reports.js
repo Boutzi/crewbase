@@ -90,7 +90,7 @@ export const noPrice = (n) => tr(`⚠️ ${n} article${n > 1 ? 's' : ''} sans pr
 export function debrief(S, date) {
   const meals = active(S).filter((m) => m.date === date);
   const cur = (c) => (X.getLang() === 'en' ? '€' + money(c) : money(c) + ' €');
-  const out = [tr(`REPAS DU ${X.dayName(date).toUpperCase()} ${date.slice(0, 4)}`, `MEALS – ${X.dayName(date).toUpperCase()} ${date.slice(0, 4)}`)];
+  const out = [tr(`REPAS DU ${X.dateFull(date).toUpperCase()}`, `MEALS – ${X.dateFull(date).toUpperCase()}`)];
   let total = 0;
   for (const m of meals) {
     const b = bill(S, m), t = sum(b.map((x) => x.total)), u = unpriced(S, m);

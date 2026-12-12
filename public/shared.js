@@ -52,10 +52,18 @@ export const projectDays = (c) => {
   return out;
 };
 // « 10 – 11 décembre 2026 », « 28 avril – 2 mai 2027 », « 30 décembre 2026 – 3 janvier 2027 ».
+// En anglais : « December 10 – 11, 2026 », « April 28 – May 2, 2027 », « December 30, 2026 – January 3, 2027 ».
 export function spanText(first, last) {
   if (!first) return '';
   last = last || first;
-  const dm = (x) => dayName(x).replace(/^\S+ /, ''), d = (x) => dm(x) + ' ' + x.slice(0, 4);
+  if (L === 'en') {
+    const md = (x) => fmt(x, { month: 'long', day: 'numeric' }), y = (x) => x.slice(0, 4);
+    if (first === last) return `${md(first)}, ${y(first)}`;
+    if (first.slice(0, 7) === last.slice(0, 7)) return `${md(first)} – ${+last.slice(8)}, ${y(last)}`;
+    if (y(first) === y(last)) return `${md(first)} – ${md(last)}, ${y(last)}`;
+    return `${md(first)}, ${y(first)} – ${md(last)}, ${y(last)}`;
+  }
+  const dm = (x) => fmt(x, { day: 'numeric', month: 'long' }), d = (x) => dm(x) + ' ' + x.slice(0, 4);
   if (first === last) return d(first);
   if (first.slice(0, 7) === last.slice(0, 7)) return `${+first.slice(8)} – ${d(last)}`;
   if (first.slice(0, 4) === last.slice(0, 4)) return `${dm(first)} – ${d(last)}`;
@@ -153,7 +161,7 @@ export const problems = (o, m, r, past) => o.lines.filter((l) => problem(l, r, m
 export const needsRedo = (o, m, r, past) => isStale(o, m) || problems(o, m, r, past).length > 0;
 
 export const euro = (n) => { const s = n.toLocaleString(L === 'en' ? 'en-GB' : 'fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); return L === 'en' ? '€' + s : s + ' €'; };
-export const hour = (t) => { if (!t) return ''; const [a, b] = t.split(':'); return L === 'en' ? `${+a}:${b}` : `${+a}h${b === '00' ? '' : b}`; };
+export const hour = (t) => { if (!t) return ''; const [a, b] = t.split(':'); return L === 'en' ? `${+a % 12 || 12}${b === '00' ? '' : ':' + b} ${+a < 12 ? 'AM' : 'PM'}` : `${+a}h${b === '00' ? '' : b}`; };
 // Durée en minutes (0 = non précisée). Par défaut : 1h le midi, rien le soir.
 export const durationOf = (m) => (m.duration == null ? (m.slot === 'midi' ? 60 : 0) : Number(m.duration) || 0);
 // Heure de reprise « HH:MM », ou '' si l'heure ou la durée manque.
@@ -162,10 +170,19 @@ export function endOf(m, time) {
   const [a, b] = time.split(':').map(Number), t = (a * 60 + b + durationOf(m)) % 1440;
   return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
 }
-export const span = (m, time) => [time, endOf(m, time)].filter(Boolean).map(hour).join(' - ');
-export const dayName = (d) => { const s = new Date(d + 'T12:00:00Z').toLocaleDateString(L === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); return s[0].toUpperCase() + s.slice(1); };
+export const span = (m, time) => [time, endOf(m, time)].filter(Boolean).map(hour).join(' – ');
+// Dates : en français « Mercredi 30 décembre », en anglais à l'américaine « Wednesday, December 30 ».
+const fmt = (d, o) => new Date(d + 'T12:00:00Z').toLocaleDateString(L === 'en' ? 'en-US' : 'fr-FR', { timeZone: 'UTC', ...o });
+const capf = (s) => s[0].toUpperCase() + s.slice(1);
+export const dayName = (d) => capf(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }));
+// Avec l'année : « mercredi 30 décembre 2026 », « Wednesday, December 30, 2026 ».
+export const dateFull = (d) => capf(fmt(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+// Jour de la semaine abrégé : « Mer. », « Wed ».
+export const wd = (d) => (L === 'en' ? fmt(d, { weekday: 'short' }) : capf(fmt(d, { weekday: 'short' })));
+// Pastilles de jour : « Mercredi 30 », « Wed, Dec 30 ».
+export const dayChip = (d) => (L === 'en' ? fmt(d, { weekday: 'short', month: 'short', day: 'numeric' }) : capf(fmt(d, { weekday: 'long' })) + ' ' + +d.slice(8));
 export const mealName = (m) => `${dayName(m.date)}, ${slotName(m.slot)}`;
-export const mealShort = (m) => `${dayName(m.date).slice(0, 3)}. ${+m.date.slice(8)} ${slotName(m.slot)}`;
+export const mealShort = (m) => `${wd(m.date)} ${+m.date.slice(8)} ${slotName(m.slot)}`;
 export const mapsUrl = (name, address) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name} ${address}`);
 
 // Téléphone saisi « à la française » -> 33761896251 (sans +), ou '' si illisible.

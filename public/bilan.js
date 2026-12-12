@@ -9,7 +9,7 @@ const tr = X.tr, en = () => X.getLang() === 'en';
 const money = (c) => { const s = (c / 100).toFixed(2); return en() ? s : s.replace('.', ','); };
 const eur = (c) => { const s = (Math.round(c) / 100).toLocaleString(en() ? 'en-GB' : 'fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return en() ? '€' + s : s + ' €'; };
 const date = (d) => d.split('-').reverse().slice(0, 2).join('/');
-const short = (d) => X.dayName(d).replace(/ \d+ \S+$/, '').slice(0, 3) + '. ' + +d.slice(8);
+const short = (d) => X.wd(d) + ' ' + +d.slice(8);
 const add = (map, k, f) => { const x = map.get(k) || f(); map.set(k, x); return x; };
 // Heure limite d'un service, en heure de Paris (à une heure près l'été).
 const limit = (m, v) => (v.deadline ? Date.parse(`${m.date}T${v.deadline}:00+01:00`) : null);
