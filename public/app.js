@@ -320,7 +320,7 @@ function contactCard() {
 const goHome = () => { if (profile && S.team.chef) { profile = false; render(); } else if (slotId) home(); scrollTo({ top: 0, behavior: 'smooth' }); };
 const topbar = (back, title, sub) => h('header', { class: 'top' },
   back ? h('button', { class: 'ib ghost', 'aria-label': tr('Retour', 'Back'), onclick: back }, I.back()) : logo(goHome),
-  h('div', { class: 'ttl' }, h('b', {}, title), sub && h('span', {}, sub)));
+  h('div', { class: 'ttl' }, h('b', {}, title), [sub].flat().filter(Boolean).map((t) => h('span', {}, t))));
 
 function tagOf(s) {
   const { o, past, late, redo, locked } = status(s), left = X.minutesLeft(s.m), soon = !o && !past && !locked && left != null && left <= SOON;
@@ -349,7 +349,7 @@ function landing() {
   const todo = all.filter((s) => { const x = st.get(s); return !x.past && !x.readonly && (!x.o || x.redo); });
   const next = all.filter((s) => !st.get(s).past && s !== todo[0]), past = all.filter((s) => st.get(s).past), e = S.event, chef = S.team.chef;
   return [
-    topbar(null, e.name || tr('Repas', 'Meals'), [X.spanText(e.start, e.end), e.place].filter(Boolean).join(' · ')),
+    topbar(null, e.name || tr('Repas', 'Meals'), [X.spanText(e.start, e.end), e.place]),
     h('section', { class: 'hello' }, h('div', {}, h('span', { class: chef ? 'teamname2' : '' }, chef ? tr(/^[ée]quipe/i.test(S.team.name) ? S.team.name : 'Équipe ' + S.team.name, S.team.name) : tr('Équipe', 'Team')), h('h1', {}, chef ? `${tr('Bonjour', 'Hello')} ${chef.first}` : S.team.name)),
       !admin && chef && h('button', { class: 'ib', 'aria-label': tr('Réglages', 'Settings'), onclick: () => { profile = true; render(); scrollTo(0, 0); } }, I.gear())),
     !all.length && h('div', { class: 'card empty' }, h('b', {}, tr('Aucun repas pour le moment', 'No meals yet'))),

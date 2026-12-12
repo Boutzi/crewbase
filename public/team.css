@@ -208,3 +208,4 @@ body.team .step .plus{box-shadow:none}
 .people .count{color:var(--signal-ink)}
 html.tdark{--ink-faint:oklch(.58 .015 265);--line-strong:oklch(.47 .018 265)}
 body.team .mrow{border-radius:0}
+.top .ttl b+span+span{margin-top:-2px}.top .ttl span+span{-webkit-line-clamp:1}
