@@ -39,7 +39,7 @@ export async function api(path, { method = 'GET', body, headers = {}, raw } = {}
   let res;
   try { res = await fetch('/api/' + path, { method, headers: raw ? { 'x-lang': getLang(), ...headers } : { 'content-type': 'application/json', 'x-lang': getLang(), ...headers }, body: raw || (body && JSON.stringify(body)) }); }
   catch { throw new Error(tr('Pas de connexion, réessaie', 'No connection, try again')); }
-  noteVersion(res.headers.get('x-app-version'));
+  noteVersion(res.headers.get('x-app-version')); noteBuilt(res.headers.get('x-app-built'));
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || tr('Erreur, réessaie', 'Error, try again')), { status: res.status });
   return data;
@@ -163,16 +163,25 @@ export const MARK = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><r
 // Pied de page : la marque, l'auteur, les mentions légales. extra (facultatif) : réglages placés sous la marque (accueil de la console).
 // footer(undefined) garde le dernier extra (changement de langue), footer(null) l'enlève.
 let footExtra = null;
+// Version affichée dans la console : date et heure (Paris) du déploiement en ligne, ex. v26.12.12 · 18:40.
+let built = '', showVersion = false;
+export const footerVersion = (on) => { showVersion = on; };
+function noteBuilt(t) {
+  if (built || !t || isNaN(Date.parse(t))) return;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: '2-digit', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  built = `v${p.year}.${p.month}.${p.day} · ${p.hour}:${p.minute}`;
+  if (showVersion) footer();
+}
 const fwm = () => { const e = h('span', { class: 'fwm' }); e.innerHTML = MARK + '<b>Crewbase</b>'; return e; };
 export function footer(extra) {
   if (extra !== undefined) footExtra = extra;
   const q = [legalEvent && 'e=' + encodeURIComponent(legalEvent), tr('lang=fr', 'lang=en')].filter(Boolean).join('&');
   const legal = !location.pathname.startsWith('/legal');
   const foot = h('footer', { class: 'foot' },
-    h('div', { class: 'frow' }, fwm(), footExtra?.right),
+    h('div', { class: 'frow' }, h('span', { class: 'fbrand' }, fwm(), showVersion && built && h('span', { class: 'fver' }, built)), footExtra?.right),
     footExtra?.below,
     h('div', { class: 'flegal' }, h('span', {}, '© ' + new Date().getFullYear() + ' Joseph Girardi'),
-      legal && h('a', { href: '/legal' + (q ? '?' + q : ''), onclick: () => { try { sessionStorage.setItem('legalBack', location.href); } catch {} } }, tr('Mentions légales et RGPD', 'Legal notice & GDPR'))));
+      legal && h('a', { href: '/legal' + (q ? '?' + q : ''), onclick: () => { try { sessionStorage.setItem('legalBack', location.href); } catch {} } }, tr('Mentions légales et confidentialité', 'Legal notice & privacy'))));
   document.querySelector('body > footer.foot')?.remove();
   document.body.append(foot);
 }

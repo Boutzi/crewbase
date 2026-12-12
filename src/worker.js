@@ -624,6 +624,7 @@ export default {
     const v = env.CF_VERSION_METADATA?.id;
     if (!v) return res;
     res = new Response(res.body, res); res.headers.set('x-app-version', v);
+    if (env.CF_VERSION_METADATA.timestamp) res.headers.set('x-app-built', env.CF_VERSION_METADATA.timestamp);
     return res;
   },
 };

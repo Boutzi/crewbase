@@ -60,3 +60,7 @@ html.brand-light dialog.qr header img{filter:brightness(0)}
 html.brand-light dialog.qr button.qclose{color:#14172a;background:#0000001a;border-color:#00000033}
 dialog:focus{outline:none}
 .logotxt{display:block;max-width:120px;font-weight:800;font-size:15px;line-height:1.15;letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere;flex:none}.brand .logotxt{font-size:22px;max-width:none}
+
+.foot .fbrand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.foot .fver{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:var(--surface-2);color:var(--ink-muted);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.foot .fver::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--signal)}

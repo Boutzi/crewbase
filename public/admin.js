@@ -1,9 +1,10 @@
-import { MARK, h, toast, api, reloadWhen, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, CREWBASE, BRAND_COLOR_PAUSED, isArkane, hex, hsl, rgb } from './ui.js';
+import { MARK, footerVersion, h, toast, api, reloadWhen, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, CREWBASE, BRAND_COLOR_PAUSED, isArkane, hex, hsl, rgb } from './ui.js';
 import * as X from './shared.js';
 import { regieDays, paxOf, need } from './regie-core.js';
 const tr = X.tr;
 // Langue de la console : réglage personnel, gardé sur l'appareil (par défaut, celle du navigateur).
 function useLang(l) { X.setLang(l); ls.set('adminLang', X.getLang()); document.documentElement.lang = X.getLang(); footer(); }
+footerVersion(true);
 useLang(ls.get('adminLang') || (/^fr\b/i.test(navigator.language || 'fr') ? 'fr' : 'en'));
 const LANGS = [['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English']];
 // Marque de l'application (accueil, connexion) : neutre, au-dessus des productions. Nom provisoire.
