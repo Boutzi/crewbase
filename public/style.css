@@ -1,4 +1,8 @@
-:root{--bg:#f3f4f7;--card:#fff;--ink:#14172a;--mute:#5c6176;--line:#dcdfe8;--go:#0c1cd4;--fill:#0c1cd4;--on:#fff;--soft:#e6e8fd;--warn:#8a4b00;--warnbg:#fdeed5;color-scheme:light}
+:root{--bg:oklch(.975 .004 265);--surface:#fff;--surface-2:oklch(.955 .006 265);--line:oklch(.9 .008 265);--line-strong:oklch(.7 .012 265);--ink:oklch(.2 .02 265);--ink-muted:oklch(.47 .02 265);--ink-faint:oklch(.64 .015 265);
+  --signal:oklch(.81 .165 158);--on-signal:oklch(.25 .06 160);--signal-ink:oklch(.5 .12 160);--signal-soft:oklch(.94 .05 160);
+  --tool-repas:oklch(.56 .14 55);--tool-regie:oklch(.52 .13 240);--tool-params:oklch(.5 .08 280);
+  --warning:oklch(.52 .11 80);--warning-soft:oklch(.96 .05 92);--danger:oklch(.53 .19 27);--danger-soft:oklch(.96 .03 25);--glass:oklch(.99 .003 265 / .75);
+  --card:var(--surface);--mute:var(--ink-muted);--go:var(--signal-ink);--fill:var(--signal);--on:var(--on-signal);--soft:var(--signal-soft);--warn:var(--warning);--warnbg:var(--warning-soft);color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:620px;margin:auto;padding:16px 16px calc(120px + env(safe-area-inset-bottom))}

@@ -1,5 +1,10 @@
 /* Habillage : équipes en clair, admin en sombre (html.dark). Chargé après style.css. */
-html.dark{color-scheme:dark;--bg:#101219;--card:#1a1d28;--ink:#eef0f7;--mute:#a3a8bb;--line:#323747;--go:#a0aaff;--soft:#23294f;--warn:#ffc978;--warnbg:#3a2a10;--red:#ff8a8f;--redbg:#3b1619}
+/* Charte Crewbase, thème Nuit (console) */
+html.dark{color-scheme:dark;--bg:oklch(.165 .012 265);--surface:oklch(.215 .014 265);--surface-2:oklch(.26 .016 265);--line:oklch(.32 .016 265);--line-strong:oklch(.47 .018 265);--ink:oklch(.965 .005 265);--ink-muted:oklch(.75 .015 265);--ink-faint:oklch(.58 .015 265);
+  --signal:oklch(.81 .165 158);--on-signal:oklch(.25 .06 160);--signal-ink:oklch(.84 .15 158);--signal-soft:oklch(.3 .055 162);
+  --tool-repas:oklch(.8 .15 65);--tool-regie:oklch(.78 .12 235);--tool-params:oklch(.8 .06 280);
+  --warning:oklch(.87 .14 92);--warning-soft:oklch(.3 .05 85);--danger:oklch(.74 .16 25);--danger-soft:oklch(.29 .06 25);--glass:oklch(.19 .013 265 / .72);
+  --card:var(--surface);--mute:var(--ink-muted);--warn:var(--warning);--warnbg:var(--warning-soft);--red:var(--danger);--redbg:var(--danger-soft)}
 html.dark .brand img.inv{filter:brightness(0) invert(1)} /* logo bleu illisible sur fond sombre : version blanche */
 html.dark .danger{color:#ff9a94}
 main{padding-bottom:24px}

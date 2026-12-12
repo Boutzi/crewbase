@@ -1,4 +1,4 @@
-import { h, toast, api, reloadWhen, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, CREWBASE, isArkane, hex, hsl, rgb } from './ui.js';
+import { h, toast, api, reloadWhen, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, CREWBASE, BRAND_COLOR_PAUSED, isArkane, hex, hsl, rgb } from './ui.js';
 import * as X from './shared.js';
 import { regieDays, paxOf, need } from './regie-core.js';
 const tr = X.tr;
@@ -7,7 +7,9 @@ function useLang(l) { X.setLang(l); ls.set('adminLang', X.getLang()); document.d
 useLang(ls.get('adminLang') || (/^fr\b/i.test(navigator.language || 'fr') ? 'fr' : 'en'));
 const LANGS = [['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English']];
 // Marque de l'application (accueil, connexion) : neutre, au-dessus des productions. Nom provisoire.
-const wordmark = (big) => h('div', { class: 'wordmark' + (big ? ' big' : ''), 'aria-label': 'Crewbase' }, h('span', { 'aria-hidden': 'true' }, 'C'), 'Crewbase');
+const MARK = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--signal)"/><path d="M41.96 23.64A13 13 0 1 0 41.96 40.36" fill="none" stroke="var(--on-signal)" stroke-width="7" stroke-linecap="round"/><circle cx="46.5" cy="32" r="3.6" fill="var(--on-signal)"/></svg>';
+const mark = () => { const t = document.createElement('template'); t.innerHTML = MARK; return t.content.firstChild; };
+const wordmark = (big) => h('div', { class: 'wordmark' + (big ? ' big' : ''), 'aria-label': 'Crewbase' }, mark(), 'Crewbase');
 // Type de projet : liste déroulante (obligatoire à la création).
 function kindSelect(cur, required) {
   return h('select', { required }, (required || !cur) && h('option', { value: '', disabled: required, selected: !cur }, tr('Choisis…', 'Choose…')),
@@ -679,7 +681,7 @@ function viewSettings() {
     if (!f.cfirst.value.trim() || !f.clast.value.trim()) return toast(tr('Indique le prénom et le nom du contact', 'Enter the contact’s first and last name'));
     if (!X.phoneIntl(f.phone.value)) return toast(tr('Numéro de téléphone illisible', 'Unreadable phone number'));
     document.activeElement?.blur();
-    if (f.brand.color) remember(f.brand.color);
+    if (f.brand.color && !BRAND_COLOR_PAUSED) remember(f.brand.color);
     change((c) => { c.event = { prod: f.prod.value.trim(), logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value, lang: f.elang.value, kind: f.kind.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value }; });
   } },
   productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Projet', 'Project')), h('label', {}, tr('Type de projet', 'Project type'), (f.kind = kindSelect(S.event.kind || 'evenement'))), field('name', tr("Nom du projet", 'Project name'), S.event.name), field('dates', tr('Dates affichées', 'Displayed dates'), S.event.dates),
@@ -732,7 +734,7 @@ function productionCard(f, field) {
     // Sans logo envoyé : celui d'Arkane pour Arkane, rien pour une autre production.
     const arkane = isArkane(f.prod ? f.prod.value : S.event.prod);
     const src = st.logo ? '/api/photo/' + st.logo : arkane ? '/logo_arkane_media.webp' : '';
-    if (found === null) { found = []; if (src) logoColors(src).then((x) => { found = x; draw(); }); }
+    if (found === null) { found = []; if (src && !BRAND_COLOR_PAUSED) logoColors(src).then((x) => { found = x; draw(); }); }
     const pick = (c) => { st.color = c; remember(c); markDirty(); draw(); };
     // Pendant qu'on glisse dans le sélecteur : aperçu seulement, sans redessiner (le sélecteur du téléphone resterait sinon fermé).
     const live = (c) => {
@@ -756,7 +758,7 @@ function productionCard(f, field) {
         const cols = await logoColors('/api/photo/' + p.id);
         st.logo = p.id; st.logoInv = !!cols.dark; found = cols; if (cols[0]) st.color = cols[0];
         markDirty(); draw();
-        toast(tr('Logo prêt : enregistre les réglages', 'Logo ready: save the settings'));
+        toast(tr('Logo prêt : enregistre', 'Logo ready: save'));
       } catch (x) { toast(x.message); }
     } });
     const vars = brandVars(st.color, false);
@@ -765,13 +767,13 @@ function productionCard(f, field) {
       h('div', { class: 'logorow' }, h('div', { class: 'logobox' + (src ? '' : ' none') }, src ? h('img', { src, alt: 'Logo' }) : tr('Aucun logo', 'No logo')),
         h('div', { class: 'logobtns' }, h('button', { type: 'button', onclick: () => fileIn.click() }, src ? tr('Changer le logo', 'Change the logo') : tr('Ajouter le logo', 'Add the logo')),
           st.logo && h('button', { type: 'button', class: 'link', onclick: () => { st.logo = ''; st.color = arkane ? ARKANE : CREWBASE; found = null; markDirty(); draw(); } }, arkane ? tr('Revenir au logo Arkane', 'Back to the Arkane logo') : tr('Retirer le logo', 'Remove the logo'))), fileIn),
-      h('div', { class: 'lab' }, tr('Couleur dominante', 'Main colour')),
+      ...(BRAND_COLOR_PAUSED ? [] : [h('div', { class: 'lab' }, tr('Couleur dominante', 'Main colour')),
       h('div', { class: 'swatches' }, chips.map((c) => h('button', { type: 'button', class: 'sw', style: `background:${c}`, 'aria-pressed': String(c.toLowerCase() === st.color.toLowerCase() || (near(c, st.color) && !chips.some((x) => x.toLowerCase() === st.color.toLowerCase()))), 'aria-label': tr('Couleur ', 'Colour ') + c, title: c === ARKANE ? tr('Bleu Arkane', 'Arkane blue') : c, onclick: () => pick(c) })),
         h('label', { class: 'sw custom', title: tr('Autre couleur', 'Other colour') }, '+', h('input', { type: 'color', value: st.color, oninput: (e) => live(e.target.value), onchange: (e) => live(e.target.value) }))),
       !found.length && st.logo ? h('p', { class: 'mute small' }, tr('Aucune couleur franche trouvée dans le logo : choisis-en une avec +.', 'No strong colour found in the logo: pick one with +.')) : '',
       h('div', { class: 'bprev', style: Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';') },
         h('div', { class: 'bhero' }, h('small', {}, tr('Aperçu', 'Preview')), h('b', {}, tr('Jeudi, midi', 'Thursday, lunch')), h('span', { class: 'bcta' }, tr('Commander', 'Order'))),
-        h('span', { class: 'bbtn' }, tr('Valider', 'Confirm'))));
+        h('span', { class: 'bbtn' }, tr('Valider', 'Confirm')))]));
     const keep = f.prod?.value; f.prod = box.querySelector('input'); if (keep != null) f.prod.value = keep;
   };
   draw();
@@ -1094,8 +1096,7 @@ function header(out) {
   const up = tool ? () => openTool('') : goHome;
   const toolName = TOOLS().find((t) => t[0] === tool)?.[1];
   // Production pas encore indiquée : la marque de l'application à la place d'un logo.
-  return h('header', { class: 'top' }, !S.event?.prod?.trim() ? h('div', { class: 'wordmark', 'aria-label': 'Crewbase' }, h('span', { 'aria-hidden': 'true' }, 'C'))
-    : logo(() => { if (!tool || tool === 'params' || (tool === 'repas' && tab === 'repas' && !restId) || (tool === 'regie' && rtab === 'courses')) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; rtab = 'courses'; restId = null; openRow = null; render(); scrollTo(0, 0); }),
+  return h('header', { class: 'top' }, h('button', { class: 'logo markbtn', 'aria-label': 'Crewbase', onclick: () => { if (!tool || tool === 'params' || (tool === 'repas' && tab === 'repas' && !restId) || (tool === 'regie' && rtab === 'courses')) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; rtab = 'courses'; restId = null; openRow = null; render(); scrollTo(0, 0); } }, mark()),
     h('button', { class: 'ttl', title: tool ? tr('Outils du projet', 'Project tools') : tr('Tous les projets', 'All projects'), onclick: up },
       h('b', {}, tool ? toolName : S.event?.prod?.trim() || tr('Projets', 'Projects')), h('span', {}, tool ? S.event?.name || tr('Sans nom', 'Untitled') : tr('Tous les projets', 'All projects'))),
     out && (tool ? ibtn(I.apps, tr('Outils du projet', 'Project tools'), up, 'ghost') : ibtn(I.events, tr('Tous les projets', 'All projects'), goHome, 'ghost')),

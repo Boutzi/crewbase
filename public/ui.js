@@ -103,7 +103,7 @@ const shift = (c, dh, dl) => { const [h, s, l] = hsl(c); return fromHsl([(h + dh
 // Toutes les teintes dérivées d'une couleur, pour un fond clair ou sombre.
 export function brandVars(color, dark) {
   const c = rgb(color), W = [255, 255, 255], K = [0, 0, 0], DK = [26, 29, 40];
-  const on = contrast(c, W) >= 3 ? '#fff' : '#14172a';
+  const on = color.toLowerCase() === CREWBASE ? '#0b2a1d' : contrast(c, W) >= 3 ? '#fff' : '#14172a';
   return {
     '--fill': color, '--on': on, '--brandink': hex(reach(c, K, W, 4.5)),
     '--go': dark ? hex(reach(c, W, DK, 4.5)) : hex(reach(c, K, W, 4.5)),
@@ -121,10 +121,12 @@ function applyBrand() {
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyBrand);
 // event : réglages du projet (prod, logo = id de l'image envoyée, color = #rrggbb).
 // Une autre production sans logo : son nom en texte, et la couleur de l'application à défaut de la sienne.
+// Charte Crewbase : la couleur de chaque production est en pause (le logo reste, sur les pages des équipes).
+export const BRAND_COLOR_PAUSED = true;
 export function setBrand(event) {
   const own = !event || isArkane(event.prod);
   const next = { logo: event?.logo ? '/api/photo/' + event.logo : own ? DEF_LOGO : null, inv: event?.logo ? !!event.logoInv : true, alt: event?.prod || (own ? 'Arkane Media' : ''),
-    color: /^#[0-9a-f]{6}$/i.test(event?.color || '') ? event.color : own ? ARKANE : CREWBASE };
+    color: BRAND_COLOR_PAUSED ? CREWBASE : /^#[0-9a-f]{6}$/i.test(event?.color || '') ? event.color : own ? ARKANE : CREWBASE };
   if (JSON.stringify(next) === JSON.stringify(brand)) return;
   brand = next; applyBrand();
 }

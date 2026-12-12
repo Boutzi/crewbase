@@ -1,7 +1,7 @@
 /* Page des équipes : mobile d'abord, clair ou sombre selon le téléphone. Chargé après style.css et chrome.css. */
-:root{--green:#0f8a4b;--greenbg:#e2f5ea;--glass:rgba(243,244,247,.86);--shadow:0 1px 2px #0000000d,0 4px 16px #00000010}
+:root{--green:var(--signal-ink);--greenbg:var(--signal-soft);--glass:oklch(.975 .004 265 / .86);--shadow:0 1px 2px #0000000d,0 4px 16px #00000010}
 @media (prefers-color-scheme:dark){
-  :root{color-scheme:dark;--bg:#101219;--card:#1a1d28;--ink:#eef0f7;--mute:#a3a8bb;--line:#2c3140;--go:#a0aaff;--soft:#23294f;--warn:#ffc978;--warnbg:#3a2a10;--red:#ff8a8f;--redbg:#3b1619;--green:#5fe0a0;--greenbg:#143526;--glass:rgba(16,18,25,.86);--shadow:none}
+  :root{color-scheme:dark;--bg:oklch(.165 .012 265);--surface:oklch(.215 .014 265);--surface-2:oklch(.26 .016 265);--card:var(--surface);--ink:oklch(.965 .005 265);--ink-muted:oklch(.75 .015 265);--mute:var(--ink-muted);--line:oklch(.32 .016 265);--signal-ink:oklch(.84 .15 158);--signal-soft:oklch(.3 .055 162);--warning:oklch(.87 .14 92);--warning-soft:oklch(.3 .05 85);--warn:var(--warning);--warnbg:var(--warning-soft);--danger:oklch(.74 .16 25);--danger-soft:oklch(.29 .06 25);--red:var(--danger);--redbg:var(--danger-soft);--green:var(--signal-ink);--greenbg:var(--signal-soft);--glass:oklch(.19 .013 265 / .86);--shadow:none}
   body.team .top img.inv,body.team .brand img.inv{filter:brightness(0) invert(1)}
   body.team .danger{color:#ff9a94}
 }
