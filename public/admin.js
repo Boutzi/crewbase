@@ -73,6 +73,7 @@ const I = {
   k_captation: '<path fill="currentColor" d="M12 2a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 1 1-7 0v-6A3.5 3.5 0 0 1 12 2Zm-7 9.5h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.93V21h3v2H8v-2h3v-2.57a7 7 0 0 1-6-6.93Z"/>',
   check: '<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/>',
   apps: '<path fill="currentColor" d="M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z"/>',
+  share: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/>',
   edit: '<path fill="currentColor" d="M3 17.2V21h3.8l11-11-3.8-3.8-11 11Zm17.7-10.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8Z"/>',
 };
 
@@ -535,21 +536,45 @@ function chefFields(c = {}) {
   return { el: [h('div', { class: 'two' }, h('label', {}, tr('Prénom', 'First name'), f.first), h('label', {}, tr('Nom', 'Last name'), f.last)), h('label', {}, tr('Téléphone', 'Phone'), h('div', { class: 'tel' }, f.cc, f.tel))],
     read: () => ({ first: f.first.value.trim(), last: f.last.value.trim(), phone: X.phoneJoin(f.cc.value, f.tel.value) }) };
 }
+// Envoyer le lien d'une équipe : feuille de partage du téléphone, sinon copie.
+async function shareTeam(s) {
+  const url = linkOf(s), text = tr(`Commande des repas · ${s.name}`, `Meal orders · ${s.name}`) + (S.event.name ? `\n${S.event.name}` : '');
+  if (navigator.share) { try { await navigator.share({ title: s.name, text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  copy(url);
+}
+const initials = (t) => t.split(/[\s'’-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+// Fiche d'une équipe : son lien d'abord, puis son chef, puis le reste.
 function teamMenu(s) {
   dialog(s.name, (close) => {
     const c = chefFields(s.chef || {});
-    return [h('div', { class: 'url' }, linkOf(s)),
-    h('h3', { style: 'margin-top:16px' }, tr("Chef d'équipe", 'Team lead')), c.el,
-    h('button', { class: 'go wide', onclick: () => {
-      const v = { ...c.read(), lang: s.chef?.lang || 'fr' }; // la langue reste celle choisie par le chef
-      if (!v.first || !v.last || !v.phone) return toast(tr('Prénom, nom et téléphone requis', 'First name, last name and phone required'));
-      close(); change((x) => (x.services.find((y) => y.id === s.id).chef = v), tr('Chef enregistré', 'Team lead saved'));
-    } }, tr('Enregistrer le chef', 'Save the team lead')),
-    s.chef && h('button', { class: 'wide', onclick: () => { if (confirm(tr('Effacer le chef ? Il sera redemandé à la prochaine ouverture du lien.', 'Clear the team lead? They will be asked again next time the link is opened.'))) { close(); change((x) => (x.services.find((y) => y.id === s.id).chef = null), tr('Chef effacé', 'Team lead cleared')); } } }, tr('Effacer le chef', 'Clear the team lead')),
-    h('hr'),
-    h('button', { class: 'wide', onclick: () => { const v = prompt(tr("Nom de l'équipe", 'Team name'), s.name)?.trim(); if (v) { close(); change((c) => (c.services.find((x) => x.id === s.id).name = v), tr('Équipe renommée', 'Team renamed')); } } }, tr('Renommer', 'Rename')),
-    h('button', { class: 'wide', onclick: () => { if (confirm(tr(`Créer un nouveau lien pour ${s.name} ? L'ancien lien et son QR code ne marcheront plus.`, `Create a new link for ${s.name}? The old link and its QR code will stop working.`))) { close(); run(() => eapi(`team/${s.id}/token`, { method: 'POST' }), tr('Nouveau lien créé', 'New link created')); } } }, tr('Créer un nouveau lien', 'Create a new link')),
-    h('button', { class: 'wide danger', onclick: () => { if (confirm(tr(`Supprimer « ${s.name} » ? Son lien ne marchera plus et ses commandes ne seront plus comptées.`, `Delete “${s.name}”? Its link will stop working and its orders will no longer be counted.`))) { close(); change((c) => (c.services = c.services.filter((x) => x.id !== s.id)), tr('Équipe supprimée', 'Team deleted')); } } }, tr("Supprimer l'équipe", 'Delete the team'))];
+    const tel = s.chef && X.phoneIntl(s.chef.phone);
+    const form = h('div', { class: 'cheffields', hidden: !!s.chef }, c.el,
+      h('button', { class: 'go wide', onclick: () => {
+        const v = { ...c.read(), lang: s.chef?.lang || 'fr' }; // la langue reste celle choisie par le chef
+        if (!v.first || !v.last || !v.phone) return toast(tr('Prénom, nom et téléphone requis', 'First name, last name and phone required'));
+        close(); change((x) => (x.services.find((y) => y.id === s.id).chef = v), tr('Chef enregistré', 'Team lead saved'));
+      } }, tr('Enregistrer', 'Save')));
+    const tile = (icon, label, fn, cls = '') => h('button', { type: 'button', class: 'tact ' + cls, onclick: fn }, svg(icon), h('span', {}, label));
+    return [
+      h('div', { class: 'tacts' },
+        tile(I.share, tr('Envoyer', 'Send'), () => shareTeam(s), 'main'),
+        tile(I.qr, 'QR code', () => { close(); showQr(s); }),
+        tile(I.copy, tr('Copier', 'Copy'), () => copy(linkOf(s)))),
+      h('p', { class: 'kicker shk' }, tr("Chef d'équipe", 'Team lead')),
+      s.chef ? h('div', { class: 'chefcard' },
+        h('span', { class: 'avatar' }, initials(`${s.chef.first} ${s.chef.last}`)),
+        h('div', { class: 'sum' }, h('b', {}, `${s.chef.first} ${s.chef.last}`), h('span', {}, [X.phoneShow ? X.phoneShow(s.chef.phone) : s.chef.phone, s.chef.lang === 'en' ? 'English' : 'Français'].filter(Boolean).join(' · '))),
+        tel && h('a', { class: 'btn ib round', href: 'tel:+' + tel, 'aria-label': tr('Appeler', 'Call') }, svg(ICONS.phone)),
+        tel && h('a', { class: 'btn ib round wa', href: 'https://wa.me/' + tel, target: '_blank', 'aria-label': 'WhatsApp' }, svg(ICONS.whatsapp)))
+        : h('p', { class: 'chefnone' }, tr('Lien pas encore ouvert', 'Link not opened yet')),
+      s.chef && h('div', { class: 'rowbtns' },
+        h('button', { type: 'button', class: 'small', onclick: (e) => { form.hidden = !form.hidden; e.currentTarget.setAttribute('aria-expanded', String(!form.hidden)); } }, svg(I.edit), tr('Modifier', 'Edit')),
+        h('button', { type: 'button', class: 'small', onclick: () => { if (confirm(tr('Effacer le chef ? Il sera redemandé à la prochaine ouverture du lien.', 'Clear the team lead? They will be asked again next time the link is opened.'))) { close(); change((x) => (x.services.find((y) => y.id === s.id).chef = null), tr('Chef effacé', 'Team lead cleared')); } } }, tr('Effacer', 'Clear'))),
+      form,
+      h('div', { class: 'menulist' },
+        h('button', { type: 'button', onclick: () => { const v = prompt(tr("Nom de l'équipe", 'Team name'), s.name)?.trim(); if (v) { close(); change((c) => (c.services.find((x) => x.id === s.id).name = v), tr('Équipe renommée', 'Team renamed')); } } }, tr('Renommer', 'Rename')),
+        h('button', { type: 'button', onclick: () => { if (confirm(tr(`Créer un nouveau lien pour ${s.name} ? L'ancien lien et son QR code ne marcheront plus.`, `Create a new link for ${s.name}? The old link and its QR code will stop working.`))) { close(); run(() => eapi(`team/${s.id}/token`, { method: 'POST' }), tr('Nouveau lien créé', 'New link created')); } } }, tr('Nouveau lien', 'New link')),
+        h('button', { type: 'button', class: 'danger', onclick: () => { if (confirm(tr(`Supprimer « ${s.name} » ? Son lien ne marchera plus et ses commandes ne seront plus comptées.`, `Delete “${s.name}”? Its link will stop working and its orders will no longer be counted.`))) { close(); change((c) => (c.services = c.services.filter((x) => x.id !== s.id)), tr('Équipe supprimée', 'Team deleted')); } } }, tr('Supprimer l’équipe', 'Delete the team')))];
   });
 }
 // Glisser-déposer d'une équipe par sa poignée : l'ordre sert partout (suivi, messages, exports).
@@ -590,11 +615,10 @@ function viewTeams() {
     } }, n, h('button', { class: 'go', 'aria-label': tr('Ajouter', 'Add') }, svg(I.plus))),
     S.services.length ? h('div', { class: 'card list' }, S.services.map((s) => h('div', { class: 'team2', 'data-id': s.id },
       S.services.length > 1 && h('span', { class: 'grip', title: tr('Glisser pour changer l’ordre', 'Drag to reorder'), 'aria-hidden': 'true', onpointerdown: dragTeam }, svg(I.grip)),
-      h('div', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.lang === 'en' ? '🇬🇧' : '🇫🇷'} ${s.chef.first} ${s.chef.last}` : tr('Chef inconnu', 'Team lead unknown'))),
-      s.chef && X.phoneIntl(s.chef.phone) && h('a', { class: 'btn ib', href: 'https://wa.me/' + X.phoneIntl(s.chef.phone), target: '_blank', 'aria-label': tr('WhatsApp à ', 'WhatsApp ') + s.chef.first, title: 'WhatsApp' }, svg(ICONS.whatsapp)),
-      ibtn(I.copy, tr('Copier le lien de ', 'Copy the link of ') + s.name, () => copy(linkOf(s))),
-      ibtn(I.qr, tr('QR code de ', 'QR code of ') + s.name, () => showQr(s)),
-      ibtn(I.more, tr('Autres actions pour ', 'More actions for ') + s.name, () => teamMenu(s))))) : empty(tr('Aucune équipe', 'No teams'))];
+      h('button', { type: 'button', class: 'topen', onclick: () => teamMenu(s) },
+        h('span', { class: 'avatar' + (s.chef ? ' on' : '') }, initials(s.name)),
+        h('span', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.first} ${s.chef.last}` : tr('Lien pas encore ouvert', 'Link not opened yet')))),
+      ibtn(I.share, tr('Envoyer le lien de ', 'Send the link of ') + s.name, () => shareTeam(s), 'send')))) : empty(tr('Aucune équipe', 'No teams'))];
 }
 
 // ---------- Onglet Exports ----------

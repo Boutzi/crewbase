@@ -315,3 +315,26 @@ details.card>summary b{font-size:17px}
 .svclist{gap:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:0 14px}
 .svclist .svcl{background:none;border:0;border-radius:0;padding:12px 0;border-top:1px solid var(--line)}.svclist .svcl:first-child{border-top:0}
 .svct b{color:var(--ink);border:0;padding:0;font-size:15.5px;border-radius:0}
+
+/* Équipes : la ligne ouvre la fiche, un seul bouton (Envoyer) */
+.team2 .topen{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 0;min-height:64px;border:0;background:none;border-radius:0;text-align:left;font-weight:400;justify-content:flex-start}
+.team2 .topen .sum b{white-space:normal;overflow:visible;font-size:16px;font-weight:650}
+.avatar{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--surface-2);color:var(--ink-muted);font-size:14px;font-weight:750;letter-spacing:.02em}
+.avatar.on{background:color-mix(in oklch,var(--accent,var(--signal)) 20%,transparent);color:var(--accent,var(--signal))}
+.team2 .ib.send{border-radius:50%;background:var(--surface-2);border:0;color:var(--signal-ink)}
+/* Fiche d'équipe */
+.tacts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 4px}
+.tact{flex-direction:column;gap:6px;min-height:78px;border-radius:18px;background:var(--surface-2);border:0;font-size:13.5px;font-weight:650}
+.tact svg{width:24px!important;height:24px!important}
+.tact.main{background:var(--signal);color:var(--on-signal)}
+.shk{margin:20px 0 8px;color:var(--ink-faint)}
+.chefcard{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--surface-2);border-radius:18px}
+.chefcard .sum{flex:1}.chefcard .sum span{font-size:13.5px;color:var(--ink-muted)}
+.ib.round{border-radius:50%;width:42px;min-width:42px;min-height:42px;background:var(--surface);border:0}
+.chefnone{margin:0;padding:14px;border-radius:18px;background:var(--warning-soft);color:var(--warning);font-weight:600;font-size:15px}
+.rowbtns{display:flex;gap:8px;margin:10px 0 0}
+.cheffields{margin-top:4px}
+.menulist{display:grid;margin:22px 0 0;background:var(--surface-2);border-radius:18px;overflow:hidden}
+.menulist button{justify-content:flex-start;border:0;border-radius:0;background:none;min-height:52px;padding:0 16px;font-weight:500;border-top:1px solid var(--line)}
+.menulist button:first-child{border-top:0}
+.ib.round.wa{background:#25d366;color:#062b14}
