@@ -28,7 +28,7 @@ function viewCourses() {
     h('button', { class: 'chip', 'aria-pressed': String(rday === 'all'), onclick: () => { rday = 'all'; C.render(); } }, tr('Tout', 'All')),
     days.map((x) => h('button', { class: 'chip', 'aria-pressed': String(x === rday), onclick: () => { rday = x; C.render(); } }, C.X.dayName(x).replace(/ \d.*/, '') + ' ' + +x.slice(8)))));
   const title = (extra) => h('div', { class: 'lockrow title' }, h('div', { class: 'sum' }, h('h1', {}, d ? C.X.dayName(d) : tr('Tout le projet', 'Whole project')),
-    h('span', { class: 'mute' }, C.X.count(pax, ['personne', 'personnes'], ['person', 'people']) + (d ? '' : tr(' · cumul', ' · total')) + (extra || ''))));
+    pax > 0 && h('span', { class: 'mute' }, C.X.count(pax, ['personne', 'personnes'], ['person', 'people']) + (d ? '' : tr(' · cumul', ' · total')) + (extra || ''))));
   if (!pax) return [chips, title(), C.empty(tr('Aucun effectif', 'No headcount'), null, h('button', { class: 'go', onclick: () => C.goTab('effectif') }, tr('Indiquer l’effectif', 'Enter the headcount')))];
   const rows = r.products.map((p) => ({ p, x: need(r, p, days, d) })).filter((e) => e.x.qty > 0);
   const done = rows.filter((e) => r.checked[key(e.p)]).length;

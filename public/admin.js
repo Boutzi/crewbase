@@ -104,8 +104,9 @@ const markDirty = () => { dirty = true; document.body.classList.add('dirty'); };
 const leave = () => !dirty || confirm(tr('Tu as des modifications non enregistrées. Les abandonner ?', 'You have unsaved changes. Discard them?'));
 
 function dialog(title, build) {
-  const d = h('dialog', { onclose: () => d.remove() }, h('h3', {}, title));
-  d.append(...[build(() => d.close())].flat(Infinity).filter(Boolean), h('button', { class: 'wide', onclick: () => d.close() }, tr('Fermer', 'Close')));
+  const d = h('dialog', { class: 'sheet', onclose: () => d.remove(), onclick: (e) => e.target === d && d.close() },
+    h('div', { class: 'shead' }, h('h3', {}, title), h('button', { type: 'button', class: 'ib shx', 'aria-label': tr('Fermer', 'Close'), onclick: () => d.close() }, svg(I.close))));
+  d.append(...[build(() => d.close())].flat(Infinity).filter(Boolean));
   openModal(d);
 }
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast(tr('Copié', 'Copied')); } catch { toast(tr('Copie impossible : sélectionne le texte', 'Can’t copy: select the text')); } }
@@ -211,9 +212,16 @@ function mealHead(m, vs) {
   const lock = h('button', { class: 'lockbtn' + (m.locked ? ' on' : ''), 'aria-pressed': String(!!m.locked),
     onclick: () => (dirty ? toast(tr("Enregistre d'abord le repas", 'Save the meal first')) : inMeal(m.id, (x) => (x.locked = !m.locked), m.locked ? tr('Repas déverrouillé', 'Meal unlocked') : tr('Repas verrouillé', 'Meal locked'))) },
   svg(ICONS.lock), m.locked ? tr('Verrouillé', 'Locked') : tr('Verrouiller', 'Lock'));
+  const day = X.dayName(m.date);
   return h('div', { class: 'mhead' },
-    h('div', { class: 'lockrow' }, h('h1', {}, X.mealName(m)), lock),
-    vs.length ? vs.map((v) => h('div', { class: 'svcl' }, vs.length > 1 && h('b', {}, `S${v.svc}`), h('span', {}, svcLine(v, m)), limitTag(v)))
+    h('div', { class: 'lockrow' }, h('div', {}, h('p', { class: 'kicker' }, cap(X.slotName(m.slot))), h('h1', {}, day)), lock),
+    vs.length ? h('div', { class: 'svclist' }, vs.map((v) => h('div', { class: 'svcl' },
+      vs.length > 1 && h('span', { class: 'svcn', 'aria-label': tr(`Service ${v.svc}`, `Sitting ${v.svc}`) }, String(v.svc)),
+      h('div', { class: 'svct' },
+        h('b', {}, R(v.restaurantId)?.name || tr('Aucun restaurant', 'No restaurant')),
+        h('span', {}, [v.restaurantId && modeName(v), v.time && X.span({ ...v, slot: m.slot }, v.time)].filter(Boolean).join(' · ')),
+        v.deadline && h('small', {}, tr('Commande avant ', 'Order by ') + X.hour(v.deadline))),
+      limitTag(v))))
       : h('p', { class: 'mute' }, tr('Non publié', 'Not published')));
 }
 
@@ -604,12 +612,12 @@ function viewExports() {
   const t = Rep.debrief(S, day);
   return [h('h1', {}, 'Exports'),
     h('div', { class: 'picker' }, h('div', { class: 'chips' }, days.map((d) => h('button', { class: 'chip', 'aria-pressed': String(d === day), onclick: () => { day = d; render(); } }, X.dayName(d).replace(/ \d.*/, '') + ' ' + +d.slice(8))))),
-    h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, tr('Debrief du jour', 'Daily debrief')), h('span', {}, X.dayName(day))), h('button', { class: 'go small', onclick: () => copy(t) }, svg(I.copy), tr('Copier', 'Copy'))),
+    h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, tr('Debrief', 'Debrief')), h('span', {}, X.dayName(day))), h('button', { class: 'go small', onclick: () => copy(t) }, svg(I.copy), tr('Copier', 'Copy'))),
       h('pre', { id: 'debrief', class: 'txtbox' }, t)),
-    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, tr('Bilan du projet', 'Project report')), h('span', {}, tr('Chiffres clés, équipes, jours, restaurants : à imprimer ou enregistrer en PDF', 'Key figures, teams, days, restaurants: print it or save as PDF'))),
+    h('div', { class: 'card' }, h('h3', {}, tr('Bilan du projet', 'Project report')),
       h('button', { class: 'go wide', onclick: openBilan }, svg(I.export), tr('Voir le bilan', 'See the report'))),
-    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, tr('Export final', 'Final export')), h('span', {}, tr('Personnes et coût par équipe et par repas, totaux et moyenne par personne', 'People and cost by team and by meal, totals and average per person'))),
-      h('button', { class: 'go wide', onclick: () => download(`repas-recap-${slug()}.csv`, Bil.recapCsv(S)) }, svg(I.export), tr('Récap par équipe (CSV)', 'Summary by team (CSV)')),
+    h('div', { class: 'card' }, h('h3', {}, tr('Export final', 'Final export')),
+      h('button', { class: 'wide', onclick: () => download(`repas-recap-${slug()}.csv`, Bil.recapCsv(S)) }, svg(I.export), tr('Récap par équipe (CSV)', 'Summary by team (CSV)')),
       h('button', { class: 'wide', onclick: () => download(`repas-detail-plats-${slug()}.csv`, Rep.fullCsv(S)) }, svg(I.export), tr('Détail des plats (CSV)', 'Dish detail (CSV)')))];
 }
 
@@ -1140,7 +1148,7 @@ function render() {
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, ro, setup, view), nav()].flat(Infinity).filter(Boolean));
   dirty = false;
   document.body.classList.remove('dirty', 'home');
-  document.body.classList.toggle('notabs', !tool || tool === 'params');
+  document.body.classList.toggle('notabs', !tool || tool === 'params'); document.body.dataset.tool = tool || 'home';
   document.body.classList.toggle('ro', !!S.closed);
   document.body.classList.add('app');
   document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');

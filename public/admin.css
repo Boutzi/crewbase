@@ -256,3 +256,62 @@ body.app main{width:100%}body.app main,.page,.page>*{min-width:0}
 .mgcell[aria-pressed=true]{background:var(--signal);border-color:var(--signal);color:var(--on-signal)}
 .mgcell[aria-pressed=true] svg{opacity:1;transform:none}
 .mgcell:active{transform:scale(.94)}
+
+/* ===== Charte Crewbase : intérieur des outils ===== */
+body.app h1{font-size:26px;line-height:30px;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+.kicker{margin:0 0 2px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent,var(--signal-ink))}
+body[data-tool=repas]{--accent:var(--tool-repas)}body[data-tool=regie]{--accent:var(--tool-regie)}body[data-tool=params]{--accent:var(--tool-params)}
+body.app .card{border-radius:24px;padding:18px;border-color:var(--line);background:var(--surface)}
+body.app .card.list{padding:2px 18px}
+body.app button,body.app .btn{border-radius:14px}
+body.app input,body.app select,body.app textarea{border-radius:14px;background:var(--surface-2);border-color:transparent;min-height:48px}
+body.app input:focus,body.app select:focus,body.app textarea:focus{border-color:var(--signal);outline:none;box-shadow:0 0 0 3px var(--signal-soft)}
+body.app .go{background:var(--signal);border-color:var(--signal);color:var(--on-signal)}
+body.app .small,.lockbtn,.chips button{border-radius:99px}
+body.app .tag{border-radius:99px;font-size:12.5px}
+/* Barre d'onglets flottante */
+body.app .tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:440px;margin:auto;padding:6px;border:1px solid var(--line);border-radius:28px;box-shadow:0 12px 32px oklch(0 0 0 / .45)}
+body.app .tabs button{min-height:54px;border-radius:22px}
+body.app .tabs [aria-current=page]{background:var(--surface-2);color:var(--ink)}
+body.app .tabs [aria-current=page] .ico{background:none;color:var(--accent,var(--signal))}
+body.app{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+.savebar{bottom:calc(90px + env(safe-area-inset-bottom))!important;border-radius:18px!important}
+body.app .toast{border-radius:16px;bottom:calc(160px + env(safe-area-inset-bottom))}
+/* Contrôle segmenté façon iOS */
+body.app .seg{background:var(--surface-2);border:0;border-radius:14px;padding:3px;gap:2px}
+body.app .seg button{border-radius:11px;min-height:38px;font-weight:600}
+body.app .seg [aria-pressed=true]{background:var(--line-strong);background:oklch(.36 .016 265);color:var(--ink);box-shadow:0 1px 3px oklch(0 0 0 / .35)}
+/* Bande des repas */
+body.app .chip{background:var(--surface);border-color:var(--line)}
+body.app .chips .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.is-on::before{background:var(--signal)}
+/* En-tête du repas */
+.mhead{margin:10px 0 6px}.mhead h1{margin:0}
+.mhead .lockrow{align-items:flex-start}.mhead .lockbtn{margin-top:4px}
+.svclist{display:grid;gap:8px;margin-top:14px}
+.svcl{display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;font-size:15px;color:var(--ink)}
+.svcn{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:9px;background:color-mix(in oklch,var(--accent) 18%,transparent);color:var(--accent);font-size:13px;font-weight:800}
+.svct{flex:1;min-width:0;display:grid;gap:1px}.svct b{font-weight:650}.svct span{color:var(--ink-muted);font-size:14px}.svct small{color:var(--ink-faint);font-size:13px}
+.svcl .tag{flex:none;align-self:center}
+/* Progression */
+.meter{height:8px;background:var(--surface-2)}.meter i{background:var(--signal)}
+.prog .big{font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+/* Feuilles du bas */
+dialog.sheet{width:min(560px,100vw);max-width:100vw;max-height:88dvh;margin:auto auto 0;border-radius:32px 32px 0 0;padding:8px 20px calc(20px + env(safe-area-inset-bottom));background:var(--surface);border:1px solid var(--line);border-bottom:0;overflow:auto;overscroll-behavior:contain}
+dialog.sheet::before{content:'';display:block;width:40px;height:5px;border-radius:9px;background:var(--line-strong);margin:2px auto 8px}
+dialog.sheet[open]{animation:sheetin .32s cubic-bezier(.2,.9,.25,1)}
+dialog.sheet::backdrop{background:oklch(0 0 0 / .55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.shead{position:sticky;top:-8px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -20px 4px;padding:6px 12px 6px 20px;background:var(--surface)}
+.shead h3{margin:0;font-size:19px;line-height:24px;font-weight:750}
+.ib.shx{width:36px;min-width:36px;min-height:36px;border-radius:50%;background:var(--surface-2);border:0;color:var(--ink-muted)}.ib.shx svg{width:18px;height:18px}
+@keyframes sheetin{from{transform:translateY(40px);opacity:0}}
+@media (min-width:700px){dialog.sheet{margin:auto;border-radius:28px;border-bottom:1px solid var(--line)}dialog.sheet::before{display:none}}
+@media (prefers-reduced-motion:reduce){dialog.sheet[open]{animation:none}}
+/* Listes */
+.rrow,.item,.team2,.trow{border-color:var(--line)}
+.chipsline i{background:var(--surface-2)}
+input.switch:checked{background:var(--signal)}
+details.card>summary b{font-size:17px}
+.svclist{gap:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:0 14px}
+.svclist .svcl{background:none;border:0;border-radius:0;padding:12px 0;border-top:1px solid var(--line)}.svclist .svcl:first-child{border-top:0}
+.svct b{color:var(--ink);border:0;padding:0;font-size:15.5px;border-radius:0}
