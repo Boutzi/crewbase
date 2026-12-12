@@ -21,7 +21,8 @@ import { REGIE_TABS, regieView, setRegieCtx } from './regie.js';
 const root = document.getElementById('app');
 // tab : onglet du bas. sub : sous-onglet d'un repas (suivi, commande, reglages). restSub : carte ou infos d'un restaurant.
 // Outil affiché dans le projet : repas (catering) ou table régie, chacun avec ses onglets.
-let tool = ls.get('adminTool') === 'regie' ? 'regie' : 'repas', rtab = 'courses';
+// tool : outil ouvert dans le projet ('' = la grille des outils).
+let tool = ['repas', 'regie', 'params'].includes(ls.get('adminTool')) ? ls.get('adminTool') : '', rtab = 'courses';
 let S = null, tab = 'repas', sub = null, mealId, restId = null, restSub = 'carte', q = '', openRow = null, day = null, busy = false, dirty = false;
 const openSecs = new Set(); // rubriques de carte dépliées
 const uid = () => 'x' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
@@ -59,6 +60,7 @@ const I = {
   pin: '<path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>',
   cart: '<path fill="currentColor" d="M3 3h2.6l2.2 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21.6 7H7.1l-.5-2.6A1.8 1.8 0 0 0 4.8 3H3Zm6 15.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z"/>',
   box: '<path fill="currentColor" d="M12 2 3 6.5v11L12 22l9-4.5v-11L12 2Zm0 2.2 6.3 3.2L12 10.5 5.7 7.4 12 4.2ZM5 9.1l6 3v7.6l-6-3V9.1Zm8 10.6v-7.6l6-3v7.6l-6 3Z"/>',
+  apps: '<path fill="currentColor" d="M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z"/>',
   edit: '<path fill="currentColor" d="M3 17.2V21h3.8l11-11-3.8-3.8-11 11Zm17.7-10.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8Z"/>',
 };
 
@@ -594,8 +596,7 @@ function viewExports() {
       h('button', { class: 'go wide', onclick: openBilan }, svg(I.export), tr('Voir le bilan', 'See the report'))),
     h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, tr('Export final', 'Final export')), h('span', {}, tr('Personnes et coût par équipe et par repas, totaux et moyenne par personne', 'People and cost by team and by meal, totals and average per person'))),
       h('button', { class: 'go wide', onclick: () => download(`repas-recap-${slug()}.csv`, Bil.recapCsv(S)) }, svg(I.export), tr('Récap par équipe (CSV)', 'Summary by team (CSV)')),
-      h('button', { class: 'wide', onclick: () => download(`repas-detail-plats-${slug()}.csv`, Rep.fullCsv(S)) }, svg(I.export), tr('Détail des plats (CSV)', 'Dish detail (CSV)')),
-      h('p', { class: 'mute hint' }, tr('Le détail des plats sert à vérifier les factures des restaurants.', 'The dish detail is for checking the restaurants’ invoices.')))];
+      h('button', { class: 'wide', onclick: () => download(`repas-detail-plats-${slug()}.csv`, Rep.fullCsv(S)) }, svg(I.export), tr('Détail des plats (CSV)', 'Dish detail (CSV)')))];
 }
 
 // ---------- Onglet Réglages ----------
@@ -603,7 +604,7 @@ function viewExports() {
 function daysCard() {
   const days = [...new Set(S.meals.map((m) => m.date))].sort();
   const full = (d) => `${X.dayName(d)} ${d.slice(0, 4)}`;
-  const ready = () => !dirty || (toast(tr("Enregistre d'abord les réglages", 'Save the settings first')), false);
+  const ready = () => !dirty || (toast(tr("Enregistre d'abord les paramètres", 'Save the settings first')), false);
   const blank = (d, slot) => ({ id: `${d}-${slot}`, date: d, slot, locked: false, teams: S.services.map((s) => s.id), assign: {}, services: [{ restaurantId: '', mode: '', pickup: '', time: '', deadline: '', info: '' }] });
   const has = (d, slot) => S.meals.some((m) => m.id === `${d}-${slot}`);
   const toggle = (d, slot) => {
@@ -682,14 +683,13 @@ function viewSettings() {
   productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Projet', 'Project')), h('label', {}, tr('Type de projet', 'Project type'), (f.kind = kindSelect(S.event.kind || 'evenement'))), field('name', tr("Nom du projet", 'Project name'), S.event.name), field('dates', tr('Dates affichées', 'Displayed dates'), S.event.dates),
     field('place', tr('Lieu', 'Venue'), S.event.place), field('address', tr('Adresse du lieu (livraisons)', 'Venue address (deliveries)'), S.event.address),
     h('label', {}, tr('Langue du projet', 'Project language'), (f.elang = h('select', {}, LANGS.map(([l, flag, n]) => h('option', { value: l, selected: l === (S.event.lang || 'fr') }, flag + ' ' + n)))))),
-  h('div', { class: 'card' }, h('h3', {}, tr('Contact pour les équipes', 'Contact for the teams')), h('p', { class: 'mute' }, tr('La personne qui organise les repas sur ce projet : toi, ou le régisseur que tu missionnes. Son nom figure aussi dans les mentions légales.', 'The person organising the meals for this project: you, or the manager you appoint. Their name also appears in the legal notice.')),
+  h('div', { class: 'card' }, h('h3', {}, tr('Contact pour les équipes', 'Contact for the teams')),
     h('div', { class: 'two' }, field('cfirst', tr('Prénom', 'First name'), S.contact.first || ''), field('clast', tr('Nom', 'Last name'), S.contact.last || '')),
     h('div', { class: 'two' }, field('cnick', tr('Surnom (facultatif)', 'Nickname (optional)'), S.contact.nick || '', { placeholder: 'Joe' }), (f.role = rolePick(S.contact)).el), field('phone', tr('Téléphone', 'Phone'), S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
-  h('button', { class: 'go savebar' }, tr('Enregistrer les réglages', 'Save the settings')));
-  const lang = h('div', { class: 'card' }, h('h3', {}, tr('Langue de la console', 'Console language')), langSeg(render),
-    h('p', { class: 'mute hint' }, tr('Ce réglage ne concerne que toi, sur cet appareil. Chaque chef d’équipe choisit sa langue ; les messages au restaurant restent en français.', 'This setting only affects you, on this device. Each team lead chooses their own language; messages to restaurants stay in French.')));
-  if (!setupDone()) return [h('h1', {}, tr('Réglages', 'Settings')), form, daysCard(), lang];
-  return [h('h1', {}, tr('Réglages', 'Settings')), lang, daysCard(), form, backupCard(), closeCard()];
+  h('button', { class: 'go savebar' }, tr('Enregistrer', 'Save')));
+  const title = h('h1', {}, tr('Paramètres', 'Settings'));
+  if (!setupDone()) return [title, form, daysCard()];
+  return [title, form, daysCard(), backupCard(), closeCard()];
 }
 // ---------- Production : nom, logo, couleur dominante ----------
 // Couleurs franches d'une image (ni gris, ni presque blanc ou noir), les plus présentes d'abord.
@@ -844,7 +844,7 @@ const eapi = (path, o) => api(`admin/e/${encodeURIComponent(EV)}/${path}`, o);
 const todayStr = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Paris' });
 async function openEvent(id) {
   EV = id; ls.set('adminEvent', id);
-  tab = 'repas'; sub = null; mealId = undefined; restId = null; openRow = null; day = null; q = '';
+  tool = ''; ls.set('adminTool', ''); tab = 'repas'; rtab = 'courses'; sub = null; mealId = undefined; restId = null; openRow = null; day = null; q = '';
   S = await eapi('state');
   render(); scrollTo(0, 0);
 }
@@ -903,8 +903,8 @@ function newEvent(from = '') {
         e.currentTarget.disabled = true;
         try {
           const { id } = await api('admin/events', { method: 'POST', body: { name: name.value.trim(), kind: kind.value, dates: dates.value.trim(), lang: st.lang, days, slots, from: base.value } });
-          close(); await openEvent(id); tab = 'reglages'; render();
-          toast(tr('Projet créé : complète ses réglages', 'Project created: complete its settings'));
+          close(); await openEvent(id); openTool('params');
+          toast(tr('Projet créé', 'Project created'));
         } catch (x) { toast(x.message); e.currentTarget.disabled = false; }
       } }, from ? tr('Créer la copie', 'Create the copy') : tr('Créer le projet', 'Create the project'))];
   });
@@ -963,7 +963,8 @@ function renderHome() {
     !events.length && empty(tr('Aucun projet', 'No projects'), tr('Crée ton premier projet pour commencer.', 'Create your first project to get started.')),
     events.length > 0 && !shown.length && empty(tr('Aucun projet pour ce filtre', 'No projects for this filter')),
     now.length > 0 && [h('h3', { class: 'sect' }, tr('En cours et à venir', 'Ongoing and upcoming')), h('div', { class: 'card list' }, now.map(evRow))],
-    past.length > 0 && [h('h3', { class: 'sect' }, tr('Passés', 'Past')), h('div', { class: 'card list' }, past.map(evRow))]];
+    past.length > 0 && [h('h3', { class: 'sect' }, tr('Passés', 'Past')), h('div', { class: 'card list' }, past.map(evRow))],
+    h('div', { class: 'homelang' }, langSeg(renderHome))];
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, page)].flat(Infinity).filter(Boolean));
   document.body.classList.remove('dirty', 'ro'); document.body.classList.add('app', 'home');
   document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');
@@ -1022,27 +1023,41 @@ async function importFrom(kind) {
 // Un projet clôturé n'a plus de contact (données personnelles effacées) : il reste consultable.
 const setupDone = () => !!S?.closed || !!(S?.event?.prod?.trim() && S.contact?.first?.trim() && S.contact?.last?.trim() && X.phoneIntl(S.contact?.phone || ''));
 const needSetup = () => toast(tr('Indique d’abord la production et le contact de l’organisateur', 'First enter the production and the organiser’s contact'));
-const TABS = () => [['repas', tr('Repas', 'Meals'), I.meal], ['resto', tr('Restos', 'Restaurants'), I.store], ['equipes', tr('Équipes', 'Teams'), I.users], ['exports', 'Exports', I.export], ['reglages', tr('Réglages', 'Settings'), I.gear]];
-// Dans un projet : le titre et le bouton « Projets » ramènent à la liste.
-function header(out) {
-  const inEv = !!S;
-  if (!inEv) return h('header', { class: 'top' }, wordmark(), h('div', { class: 'ttl' }, h('b', {}, 'Catering'), h('span', {}, tr('Tous les projets', 'All projects'))),
-    out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
-  // Production pas encore indiquée : la marque de l'application à la place d'un logo.
-  return h('header', { class: 'top' }, !S.event?.prod?.trim() ? h('div', { class: 'wordmark', 'aria-label': 'Crewbase' }, h('span', { 'aria-hidden': 'true' }, 'C')) : logo(() => { if (!inEv) return scrollTo({ top: 0, behavior: 'smooth' }); if (!setupDone()) return needSetup(); if (tab === 'repas' && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; restId = null; openRow = null; render(); scrollTo(0, 0); }),
-    inEv ? h('button', { class: 'ttl', title: tr('Tous les projets', 'All projects'), onclick: goHome }, h('b', {}, 'Catering'), h('span', {}, S.event?.name || tr('Sans nom', 'Untitled')))
-      : h('div', { class: 'ttl' }, h('b', {}, 'Crewbase'), h('span', {}, 'Catering')),
-    out && inEv && ibtn(I.events, tr('Tous les projets', 'All projects'), goHome, 'ghost'),
-    inEv && h('div', { class: 'seg toolseg', role: 'group', 'aria-label': tr('Outil', 'Tool') }, [['repas', tr('Repas', 'Meals')], ['regie', tr('Table régie', 'Craft service')]].map(([id, name]) =>
-      h('button', { type: 'button', 'aria-pressed': String(tool === id), onclick: () => { if (tool === id) return; if (!setupDone()) return needSetup(); if (!leave()) return; tool = id; ls.set('adminTool', id); render(); scrollTo(0, 0); } }, name))),
-    out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
+const TABS = () => [['repas', tr('Repas', 'Meals'), I.meal], ['resto', tr('Restos', 'Restaurants'), I.store], ['equipes', tr('Équipes', 'Teams'), I.users], ['exports', 'Exports', I.export]];
+const TOOLS = () => [['repas', tr('Repas', 'Meals'), I.meal], ['regie', tr('Table régie', 'Craft service'), I.cart], ['params', tr('Paramètres', 'Settings'), I.gear]];
+function openTool(id) {
+  if (id && id !== 'params' && !setupDone()) return needSetup();
+  if (!leave()) return;
+  tool = id; ls.set('adminTool', id); restId = null; openRow = null;
+  render(); scrollTo(0, 0);
 }
-const nav = () => tool === 'regie' ? h('nav', { class: 'tabs', 'aria-label': 'Sections' }, REGIE_TABS().map(([id, name, ic]) => h('button', { 'aria-current': rtab === id ? 'page' : null,
-  onclick: () => { if (rtab === id) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; rtab = id; render(); scrollTo(0, 0); } }, h('span', { class: 'ico' }, svg(I[ic])), h('span', {}, name))))
-  : h('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS().map(([id, name, ic]) => h('button', { 'aria-current': tab === id ? 'page' : null,
-  'aria-disabled': !setupDone() && id !== 'reglages' ? 'true' : null,
-  onclick: () => { if (!setupDone() && id !== 'reglages') return needSetup(); if (tab === id && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = id; restId = null; openRow = null; render(); scrollTo(0, 0); } },
-h('span', { class: 'ico' }, svg(ic)), h('span', {}, name))));
+// Grille des outils du projet, façon écran d'accueil de téléphone.
+function viewTools() {
+  const days = [...new Set(S.meals.map((m) => m.date))].sort();
+  const dates = evDates({ dates: S.event.dates, first: days[0], last: days.at(-1) });
+  return [h('div', { class: 'projhead' }, h('h1', {}, S.event.name || tr('Sans nom', 'Untitled')), h('p', { class: 'mute' }, [X.kindName(S.event), dates, S.event.place].filter(Boolean).join(' · '))),
+    h('div', { class: 'apps' }, TOOLS().map(([id, name, ic]) => h('button', { class: 'app app-' + id, 'aria-disabled': id !== 'params' && !setupDone() ? 'true' : null, onclick: () => openTool(id) },
+      h('span', { class: 'appicon' }, svg(ic)), h('span', { class: 'appname' }, name))))];
+}
+// En-tête : sur la liste, la marque ; dans un projet, le titre ramène un niveau plus haut (outil → outils → projets).
+function header(out) {
+  const logout = out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost');
+  if (!S) return h('header', { class: 'top' }, wordmark(), h('div', { style: 'flex:1' }), logout);
+  const up = tool ? () => openTool('') : goHome;
+  const toolName = TOOLS().find((t) => t[0] === tool)?.[1];
+  // Production pas encore indiquée : la marque de l'application à la place d'un logo.
+  return h('header', { class: 'top' }, !S.event?.prod?.trim() ? h('div', { class: 'wordmark', 'aria-label': 'Crewbase' }, h('span', { 'aria-hidden': 'true' }, 'C'))
+    : logo(() => { if (!tool || tool === 'params' || (tool === 'repas' && tab === 'repas' && !restId) || (tool === 'regie' && rtab === 'courses')) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; rtab = 'courses'; restId = null; openRow = null; render(); scrollTo(0, 0); }),
+    h('button', { class: 'ttl', title: tool ? tr('Outils du projet', 'Project tools') : tr('Tous les projets', 'All projects'), onclick: up },
+      h('b', {}, tool ? toolName : S.event?.prod?.trim() || tr('Projets', 'Projects')), h('span', {}, tool ? S.event?.name || tr('Sans nom', 'Untitled') : tr('Tous les projets', 'All projects'))),
+    out && (tool ? ibtn(I.apps, tr('Outils du projet', 'Project tools'), up, 'ghost') : ibtn(I.events, tr('Tous les projets', 'All projects'), goHome, 'ghost')),
+    logout);
+}
+const navBar = (items, cur, pick) => h('nav', { class: 'tabs', 'aria-label': 'Sections' }, items.map(([id, name, ic]) => h('button', { 'aria-current': cur === id ? 'page' : null, onclick: () => pick(id) },
+  h('span', { class: 'ico' }, svg(ic)), h('span', {}, name))));
+const nav = () => tool === 'regie' ? navBar(REGIE_TABS().map(([id, n, ic]) => [id, n, I[ic]]), rtab, (id) => { if (rtab === id) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; rtab = id; render(); scrollTo(0, 0); })
+  : tool === 'repas' ? navBar(TABS(), tab, (id) => { if (tab === id && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = id; restId = null; openRow = null; render(); scrollTo(0, 0); })
+  : null;
 function loginView() {
   S = null;
   document.querySelectorAll('dialog').forEach((d) => d.close());
@@ -1058,15 +1073,17 @@ function loginView() {
 function render() {
   if (!S) return events && renderHome();
   setBrand(S.event);
-  if (!setupDone()) { tool = 'repas'; tab = 'reglages'; restId = null; }
-  const view = tool === 'regie' ? (rtab === 'reglages' ? viewSettings() : regieView(rtab))
-    : { repas: viewMeals, resto: viewRest, equipes: viewTeams, exports: viewExports, reglages: viewSettings }[tab]();
+  if (!setupDone() && tool && tool !== 'params') tool = 'params';
+  if (!TABS().some((t) => t[0] === tab)) tab = 'repas';
+  const view = !tool ? viewTools() : tool === 'params' ? viewSettings() : tool === 'regie' ? regieView(rtab)
+    : { repas: viewMeals, resto: viewRest, equipes: viewTeams, exports: viewExports }[tab]();
   // Projet clôturé : consultation seule (le serveur refuse aussi toute modification).
   const ro = !!S.closed && h('div', { class: 'warn rowarn' }, tr('Projet clôturé : consultation seule', 'Project closed: view only'));
   const setup = !setupDone() && h('div', { class: 'warn rowarn' }, tr('Indique la production et le contact pour continuer', 'Enter the production and the contact to continue'));
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, ro, setup, view), nav()].flat(Infinity).filter(Boolean));
   dirty = false;
   document.body.classList.remove('dirty', 'home');
+  document.body.classList.toggle('notabs', !tool || tool === 'params');
   document.body.classList.toggle('ro', !!S.closed);
   document.body.classList.add('app');
   document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');

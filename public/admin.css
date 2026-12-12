@@ -178,8 +178,19 @@ html:not(.dark) .evlogo.inv{filter:none}
 .logobox.none{background:var(--soft,#ffffff14);color:var(--mute);font-size:13px;border:1px dashed var(--line)}
 nav.tabs button[aria-disabled=true]{opacity:.35}
 body.sorting{user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
-/* Bascule Repas / Table régie */
-.top{flex-wrap:wrap;row-gap:6px}.top .toolseg{order:9;flex-basis:100%;margin:0 8px 0 0;padding:3px}.top .toolseg button{min-height:34px}
+/* Outils du projet : icônes façon téléphone */
+.projhead{margin:8px 0 4px}.projhead h1{margin:0}.projhead p{margin:4px 0 0}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:22px 8px;margin:24px 0}
+.app{display:grid;justify-items:center;gap:8px;background:none;border:0;padding:4px 0;min-height:0;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.appicon{display:grid;place-items:center;width:68px;height:68px;border-radius:17px;color:#fff;box-shadow:0 4px 14px #0003,inset 0 1px 0 #fff3;transition:transform .15s}
+.appicon svg{width:36px;height:36px}
+.app:active .appicon{transform:scale(.92)}
+.appname{font-size:13px;font-weight:600;text-align:center;line-height:1.2}
+.app-repas .appicon{background:linear-gradient(160deg,#ffb340,#f57c00)}
+.app-regie .appicon{background:linear-gradient(160deg,#4cd97b,#1e9e4a)}
+.app-params .appicon{background:linear-gradient(160deg,#a5a5ad,#6c6c74)}
+.app[aria-disabled=true]{opacity:.35}
+.homelang{display:flex;justify-content:center;margin:28px 0 8px}
 /* Table régie */
 .rglist h3,.card.list>h3{margin:4px 0 6px}
 .rgrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -196,3 +207,6 @@ body.sorting{user-select:none;-webkit-user-select:none;touch-action:none;overflo
 .rgvote{flex-wrap:wrap}.rgvote .seg{margin:4px 0;flex:1 1 240px}.rgvote .nm{flex:1 1 140px}
 .empty{display:grid;justify-items:center;gap:12px}
 .rgprod .sum{flex:1;justify-items:start;text-align:left}
+body.app.notabs{padding-bottom:env(safe-area-inset-bottom)}body.app.notabs .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+body.app main{width:100%}body.app main,.page,.page>*{min-width:0}
+.top button.ttl{justify-items:start;justify-content:start;align-content:center}

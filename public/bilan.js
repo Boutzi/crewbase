@@ -95,7 +95,7 @@ export function bilanHtml(S, archives = []) {
   const kpi = (label, value, extra = '') => `<div class="kpi"><span>${label}</span><b>${value}</b>${extra}</div>`;
   const pl = prev ? `${prev.year || ''} ` : '';
   const Mo = tr('Moy. / pers.', 'Avg / person'), Me = tr('Repas', 'Meals'), Co = tr('Coût', 'Cost');
-  return `<!doctype html><html lang="${X.getLang()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tr('Bilan repas', 'Catering report')} – ${esc(S.event.name)}</title>
+  return `<!doctype html><html lang="${X.getLang()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tr('Bilan repas', 'Meals report')} – ${esc(S.event.name)}</title>
 <style>
 :root{--c:${color}}*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#14172a;background:#f3f4f7}
 main{max-width:860px;margin:0 auto;padding:24px 18px 40px}
@@ -113,7 +113,7 @@ ol{background:#fff;border-radius:14px;margin:0;padding:12px 16px 12px 38px}ol li
 .note{font-size:13px;color:#5c6176;margin-top:28px}.print{position:fixed;right:16px;bottom:16px;border:0;border-radius:99px;padding:12px 20px;background:var(--c);color:#fff;font:700 15px system-ui;box-shadow:0 6px 20px #0003;cursor:pointer}
 @media print{body{background:#fff}.print{display:none}.kpi,table,ol{border:1px solid #e3e5ee}h2{break-after:avoid}table,ol,.kpis{break-inside:avoid}}
 </style></head><body><main>
-<header><img src="${logo}" alt=""><div><h1>${tr('Bilan des repas', 'Catering report')}</h1><p>${esc(S.event.name)}${S.event.dates ? ' · ' + esc(S.event.dates) : ''}${S.event.place ? ' · ' + esc(S.event.place) : ''}</p></div></header>
+<header><img src="${logo}" alt=""><div><h1>${tr('Bilan des repas', 'Meals report')}</h1><p>${esc(S.event.name)}${S.event.dates ? ' · ' + esc(S.event.dates) : ''}${S.event.place ? ' · ' + esc(S.event.place) : ''}</p></div></header>
 <div class="kpis">
 ${kpi(tr('Coût total', 'Total cost'), eur(s.cost), delta(s.cost, prev?.cost, pl + ': ' + eur(prev?.cost || 0)))}
 ${kpi(tr('Moyenne par personne', 'Average per person'), eur(s.avg), delta(s.avg, prev?.avg, pl + ': ' + eur(prev?.avg || 0))).replace('class="kpi"', 'class="kpi main"')}

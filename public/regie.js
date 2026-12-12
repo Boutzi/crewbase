@@ -106,5 +106,5 @@ function viewProduits() {
   return [h('div', { class: 'lockrow title' }, h('h1', {}, tr('Produits', 'Products')), !ro() && h('button', { class: 'go small', onclick: () => editProduct(null) }, C.svg(C.I.plus), tr('Ajouter', 'Add'))), cards, bilan];
 }
 
-export const REGIE_TABS = () => [['courses', C.tr('Courses', 'Shopping'), 'cart'], ['effectif', C.tr('Effectif', 'Headcount'), 'users'], ['produits', C.tr('Produits', 'Products'), 'box'], ['reglages', C.tr('Réglages', 'Settings'), 'gear']];
+export const REGIE_TABS = () => [['courses', C.tr('Courses', 'Shopping'), 'cart'], ['effectif', C.tr('Effectif', 'Headcount'), 'users'], ['produits', C.tr('Produits', 'Products'), 'box']];
 export const regieView = (t) => ({ courses: viewCourses, effectif: viewEffectif, produits: viewProduits }[t] || viewCourses)();
