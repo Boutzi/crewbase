@@ -5,6 +5,14 @@ const tr = X.tr;
 function useLang(l) { X.setLang(l); ls.set('adminLang', X.getLang()); document.documentElement.lang = X.getLang(); footer(); }
 useLang(ls.get('adminLang') || (/^fr\b/i.test(navigator.language || 'fr') ? 'fr' : 'en'));
 const LANGS = [['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English']];
+// Marque de l'application (accueil, connexion) : neutre, au-dessus des productions. Nom provisoire.
+const CREWBASE = '#5b4fd6';
+const wordmark = (big) => h('div', { class: 'wordmark' + (big ? ' big' : ''), 'aria-label': 'Crewbase' }, h('span', { 'aria-hidden': 'true' }, 'C'), 'Crewbase');
+// Type de projet : liste déroulante (obligatoire à la création).
+function kindSelect(cur, required) {
+  return h('select', { required }, (required || !cur) && h('option', { value: '', disabled: required, selected: !cur }, tr('Choisis…', 'Choose…')),
+    X.KINDS.map(([id, fr, en]) => h('option', { value: id, selected: id === cur }, tr(fr, en))));
+}
 const langSeg = (after) => h('div', { class: 'seg langseg', role: 'group', 'aria-label': tr('Langue', 'Language') }, LANGS.map(([l, flag, name]) => h('button', { type: 'button', 'aria-pressed': String(X.getLang() === l), onclick: () => { if (X.getLang() !== l && leave()) { useLang(l); after(); } } }, flag + ' ' + name)));
 import * as Rep from './reports.js';
 import * as Bil from './bilan.js';
@@ -58,7 +66,7 @@ async function run(fn, msg) {
   catch (e) {
     toast(e.message);
     if (e.status === 401) { busy = false; loginView(); return false; }
-    if (e.status === 404 && EV) { busy = false; goHome(); return false; } // événement supprimé ailleurs
+    if (e.status === 404 && EV) { busy = false; goHome(); return false; } // projet supprimé ailleurs
     if (e.status === 409) try { S = await eapi('state'); } catch {}
   }
   busy = false; render(); return ok;
@@ -99,7 +107,7 @@ const back = (v) => X.hour(v.time) + (X.endOf(v, v.time) ? tr(` (reprise à ${X.
 function inviteText(m) {
   return X.withLang(S.event.lang, () => inviteBody(m));
 }
-// Annonce dans la langue de l'événement (le groupe WhatsApp des équipes).
+// Annonce dans la langue du projet (le groupe WhatsApp des équipes).
 function inviteBody(m) {
   const vs = Rep.views(S, m), two = vs.length > 1;
   return [tr(`*Repas ${X.mealName(m).toLowerCase()}*`, `*Meal: ${X.mealName(m)}*`), ...vs.flatMap((v) => {
@@ -574,7 +582,7 @@ function viewExports() {
     h('div', { class: 'picker' }, h('div', { class: 'chips' }, days.map((d) => h('button', { class: 'chip', 'aria-pressed': String(d === day), onclick: () => { day = d; render(); } }, X.dayName(d).replace(/ \d.*/, '') + ' ' + +d.slice(8))))),
     h('div', { class: 'card' }, h('div', { class: 'lockrow' }, h('div', { class: 'sum' }, h('b', {}, tr('Debrief du jour', 'Daily debrief')), h('span', {}, X.dayName(day))), h('button', { class: 'go small', onclick: () => copy(t) }, svg(I.copy), tr('Copier', 'Copy'))),
       h('pre', { id: 'debrief', class: 'txtbox' }, t)),
-    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, tr('Bilan de l’événement', 'Event report')), h('span', {}, tr('Chiffres clés, équipes, jours, restaurants : à imprimer ou enregistrer en PDF', 'Key figures, teams, days, restaurants: print it or save as PDF'))),
+    h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, tr('Bilan du projet', 'Project report')), h('span', {}, tr('Chiffres clés, équipes, jours, restaurants : à imprimer ou enregistrer en PDF', 'Key figures, teams, days, restaurants: print it or save as PDF'))),
       h('button', { class: 'go wide', onclick: openBilan }, svg(I.export), tr('Voir le bilan', 'See the report'))),
     h('div', { class: 'card' }, h('div', { class: 'sum' }, h('b', {}, tr('Export final', 'Final export')), h('span', {}, tr('Personnes et coût par équipe et par repas, totaux et moyenne par personne', 'People and cost by team and by meal, totals and average per person'))),
       h('button', { class: 'go wide', onclick: () => download(`repas-recap-${slug()}.csv`, Bil.recapCsv(S)) }, svg(I.export), tr('Récap par équipe (CSV)', 'Summary by team (CSV)')),
@@ -583,7 +591,7 @@ function viewExports() {
 }
 
 // ---------- Onglet Réglages ----------
-// Jours de l'événement : chaque jour a un midi et/ou un soir. Un créneau retiré emporte ses commandes des exports.
+// Jours du projet : chaque jour a un midi et/ou un soir. Un créneau retiré emporte ses commandes des exports.
 function daysCard() {
   const days = [...new Set(S.meals.map((m) => m.date))].sort();
   const full = (d) => `${X.dayName(d)} ${d.slice(0, 4)}`;
@@ -635,13 +643,13 @@ function viewSettings() {
     if (!f.cfirst.value.trim() || !f.clast.value.trim()) return toast(tr('Indique le prénom et le nom du contact', 'Enter the contact’s first and last name'));
     if (!X.phoneIntl(f.phone.value)) return toast(tr('Numéro de téléphone illisible', 'Unreadable phone number'));
     document.activeElement?.blur();
-    change((c) => { c.event = { prod: f.prod.value.trim() || 'Arkane Média', logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value, lang: f.elang.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value }; });
+    change((c) => { c.event = { prod: f.prod.value.trim() || 'Arkane Média', logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value, lang: f.elang.value, kind: f.kind.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value }; });
   } },
-  productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Événement', 'Event')), field('name', tr("Nom de l'événement", 'Event name'), S.event.name), field('dates', tr('Dates affichées', 'Displayed dates'), S.event.dates),
+  productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Projet', 'Project')), h('label', {}, tr('Type de projet', 'Project type'), (f.kind = kindSelect(S.event.kind || 'evenement'))), field('name', tr("Nom du projet", 'Project name'), S.event.name), field('dates', tr('Dates affichées', 'Displayed dates'), S.event.dates),
     field('place', tr('Lieu', 'Venue'), S.event.place), field('address', tr('Adresse du lieu (livraisons)', 'Venue address (deliveries)'), S.event.address),
-    h('label', {}, tr('Langue de l’événement', 'Event language'), (f.elang = h('select', {}, LANGS.map(([l, flag, n]) => h('option', { value: l, selected: l === (S.event.lang || 'fr') }, flag + ' ' + n))))),
+    h('label', {}, tr('Langue du projet', 'Project language'), (f.elang = h('select', {}, LANGS.map(([l, flag, n]) => h('option', { value: l, selected: l === (S.event.lang || 'fr') }, flag + ' ' + n))))),
     h('p', { class: 'mute hint' }, tr('Proposée en premier aux chefs d’équipe, et utilisée pour les annonces de repas. Les messages aux restaurants restent en français.', 'Offered first to team leads, and used for meal announcements. Messages to restaurants stay in French.'))),
-  h('div', { class: 'card' }, h('h3', {}, tr('Contact pour les équipes', 'Contact for the teams')), h('p', { class: 'mute' }, tr('La personne qui organise les repas sur cet événement : toi, ou le régisseur que tu missionnes. Son nom figure aussi dans les mentions légales.', 'The person organising the meals for this event: you, or the manager you appoint. Their name also appears in the legal notice.')),
+  h('div', { class: 'card' }, h('h3', {}, tr('Contact pour les équipes', 'Contact for the teams')), h('p', { class: 'mute' }, tr('La personne qui organise les repas sur ce projet : toi, ou le régisseur que tu missionnes. Son nom figure aussi dans les mentions légales.', 'The person organising the meals for this project: you, or the manager you appoint. Their name also appears in the legal notice.')),
     h('div', { class: 'two' }, field('cfirst', tr('Prénom', 'First name'), S.contact.first || ''), field('clast', tr('Nom', 'Last name'), S.contact.last || '')),
     h('div', { class: 'two' }, field('cnick', tr('Surnom (facultatif)', 'Nickname (optional)'), S.contact.nick || '', { placeholder: 'Joe' }), (f.role = rolePick(S.contact)).el), field('phone', tr('Téléphone', 'Phone'), S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
   h('button', { class: 'go savebar' }, tr('Enregistrer les réglages', 'Save the settings')));
@@ -721,20 +729,20 @@ function productionCard(f, field) {
   draw();
   return box;
 }
-// Fin de l'événement : efface les données personnelles, garde le reste pour les archives.
+// Fin du projet : efface les données personnelles, garde le reste pour les archives.
 function closeCard() {
   const fmt = (t) => fmtDate(t, { day: 'numeric', month: 'long', year: 'numeric' });
-  if (S.closed) return h('div', { class: 'card' }, h('h3', {}, tr('Événement terminé', 'Event over')),
-    h('p', { class: 'mute' }, tr(`Clôturé le ${fmt(S.closed)}. Les noms, téléphones et remarques ont été effacés ; les liens des équipes affichent « événement terminé ». Les repas, quantités et montants restent pour les archives.`, `Closed on ${fmt(S.closed)}. Names, phone numbers and notes have been erased; the team links show “event over”. Meals, quantities and amounts are kept for the records.`)),
-    h('button', { type: 'button', class: 'wide', onclick: () => confirm(tr('Rouvrir l’événement ? Les équipes pourront de nouveau commander et chaque chef devra remplir sa fiche.', 'Reopen the event? Teams will be able to order again and each team lead will have to fill in their details.')) && run(() => eapi('reopen', { method: 'POST' }), tr('Événement rouvert', 'Event reopened')) }, tr('Rouvrir l’événement', 'Reopen the event')));
+  if (S.closed) return h('div', { class: 'card' }, h('h3', {}, tr('Projet terminé', 'Project over')),
+    h('p', { class: 'mute' }, tr(`Clôturé le ${fmt(S.closed)}. Les noms, téléphones et remarques ont été effacés ; les liens des équipes indiquent que c’est terminé. Les repas, quantités et montants restent pour les archives.`, `Closed on ${fmt(S.closed)}. Names, phone numbers and notes have been erased; the team links say it is over. Meals, quantities and amounts are kept for the records.`)),
+    h('button', { type: 'button', class: 'wide', onclick: () => confirm(tr('Rouvrir le projet ? Les équipes pourront de nouveau commander et chaque chef devra remplir sa fiche.', 'Reopen the project? Teams will be able to order again and each team lead will have to fill in their details.')) && run(() => eapi('reopen', { method: 'POST' }), tr('Projet rouvert', 'Project reopened')) }, tr('Rouvrir le projet', 'Reopen the project')));
   const last = S.meals.map((m) => m.date).sort().at(-1), auto = last && new Date(Date.parse(last + 'T12:00:00Z') + 8 * 86400000);
-  return h('div', { class: 'card' }, h('h3', {}, tr('Fin de l’événement', 'End of the event')),
+  return h('div', { class: 'card' }, h('h3', {}, tr('Fin du projet', 'End of the project')),
     h('p', { class: 'mute' }, tr(`Clôturer efface les noms et téléphones des chefs, le contact ci-dessus et les remarques des commandes. Les repas, quantités et montants sont gardés.${auto ? ` Sans action de ta part, c’est fait automatiquement le ${fmt(auto)}.` : ''}`, `Closing erases the team leads’ names and phone numbers, the contact above and the order notes. Meals, quantities and amounts are kept.${auto ? ` If you do nothing, it happens automatically on ${fmt(auto)}.` : ''}`)),
     h('button', { type: 'button', class: 'wide danger', onclick: () => {
-      if (!confirm(tr('Clôturer l’événement ?\n\nLes données personnelles seront effacées définitivement et les équipes ne pourront plus commander.', 'Close the event?\n\nPersonal data will be permanently erased and teams will no longer be able to order.'))) return;
+      if (!confirm(tr('Clôturer le projet ?\n\nLes données personnelles seront effacées définitivement et les équipes ne pourront plus commander.', 'Close the project?\n\nPersonal data will be permanently erased and teams will no longer be able to order.'))) return;
       if (!confirm(tr('Dernière confirmation : as-tu téléchargé une sauvegarde si tu en as besoin ?', 'Last confirmation: have you downloaded a backup if you need one?'))) return;
-      run(() => eapi('close', { method: 'POST', body: { summary: Bil.summary(S) } }), tr('Événement clôturé', 'Event closed'));
-    } }, tr('Clôturer l’événement', 'Close the event')));
+      run(() => eapi('close', { method: 'POST', body: { summary: Bil.summary(S) } }), tr('Projet clôturé', 'Project closed'));
+    } }, tr('Clôturer le projet', 'Close the project')));
 }
 // Sauvegarde complète (réglages, équipes, liens, commandes, photos) dans un fichier, et restauration.
 // Les photos sont chargées à l'avance : le téléchargement part ainsi dans le geste de l'utilisateur
@@ -771,20 +779,20 @@ function backupCard() {
     const s = d?.state;
     if (!s?.meals || !s.orders) return toast(tr('Ce fichier n’est pas une sauvegarde.', 'This file is not a backup.'));
     const when = d.savedAt ? fmtDate(d.savedAt, { dateStyle: 'long', timeStyle: 'short' }) : tr('date inconnue', 'unknown date');
-    const what = `${s.event?.name || tr('Événement', 'Event')}\n${X.count(s.services.length, ['équipe', 'équipes'], ['team', 'teams'])} · ${X.count(Object.keys(s.orders).length, ['commande', 'commandes'], ['order', 'orders'])}${s.closed ? tr(' · événement clôturé', ' · event closed') : ''}`;
+    const what = `${s.event?.name || tr('Projet', 'Project')}\n${X.count(s.services.length, ['équipe', 'équipes'], ['team', 'teams'])} · ${X.count(Object.keys(s.orders).length, ['commande', 'commandes'], ['order', 'orders'])}${s.closed ? tr(' · projet clôturé', ' · project closed') : ''}`;
     if (!confirm(tr(`Restaurer la sauvegarde du ${when} ?\n\n${what}\n\nTout ce qui est actuellement dans l’app sera remplacé : réglages, équipes, liens et commandes.`, `Restore the backup from ${when}?\n\n${what}\n\nEverything currently in the app will be replaced: settings, teams, links and orders.`))) return;
     if (!confirm(tr('Dernière confirmation : remplacer les données actuelles par cette sauvegarde ?', 'Last confirmation: replace the current data with this backup?'))) return;
     run(() => eapi('restore', { method: 'POST', body: d }), tr('Sauvegarde restaurée', 'Backup restored'));
   };
   const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); } });
   return h('div', { class: 'card' }, h('h3', {}, tr('Sauvegarde', 'Backup')),
-    h('p', { class: 'mute' }, tr('Tout l’événement dans un fichier : réglages, équipes, liens, commandes et photos. Garde-le en lieu sûr, il contient les liens secrets et les numéros des chefs.', 'The whole event in one file: settings, teams, links, orders and photos. Keep it somewhere safe: it contains the secret links and the team leads’ numbers.')),
+    h('p', { class: 'mute' }, tr('Tout le projet dans un fichier : réglages, équipes, liens, commandes et photos. Garde-le en lieu sûr, il contient les liens secrets et les numéros des chefs.', 'The whole project in one file: settings, teams, links, orders and photos. Keep it somewhere safe: it contains the secret links and the team leads’ numbers.')),
     h('button', { type: 'button', class: 'wide', onclick: save }, svg(I.export), tr('Télécharger la sauvegarde', 'Download the backup')),
     input, h('button', { type: 'button', class: 'wide', onclick: () => input.click() }, tr('Restaurer une sauvegarde…', 'Restore a backup…')));
 }
 
-// ---------- Accueil : les événements ----------
-// EV : événement ouvert (gardé sur l'appareil). Sans événement ouvert, la console montre la liste.
+// ---------- Accueil : les projets ----------
+// EV : projet ouvert (gardé sur l'appareil). Sans projet ouvert, la console montre la liste.
 let EV = ls.get('adminEvent') || null, events = null;
 const eapi = (path, o) => api(`admin/e/${encodeURIComponent(EV)}/${path}`, o);
 const todayStr = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Paris' });
@@ -800,12 +808,15 @@ async function goHome() {
   events = await api('admin/events');
   renderHome(); scrollTo(0, 0);
 }
-// Dates d'un événement : celles écrites dans les réglages, sinon du premier au dernier jour de repas.
+// Dates d'un projet : celles écrites dans les réglages, sinon du premier au dernier jour de repas.
 function evDates(e) {
   if (e.dates) return e.dates;
   if (!e.first) return '';
   const d = (x) => X.dayName(x).replace(/^\S+ /, '') + ' ' + x.slice(0, 4);
-  return e.first === e.last ? d(e.first) : `${d(e.first)} – ${d(e.last)}`;
+  if (e.first === e.last) return d(e.first);
+  // Même mois : « 12 – 13 avril 2027 » (en anglais : « 12 – 13 April 2027 »).
+  if (e.first.slice(0, 7) === e.last.slice(0, 7)) return `${+e.first.slice(8)} – ${d(e.last)}`;
+  return `${d(e.first)} – ${d(e.last)}`;
 }
 function evStatus(e) {
   const t = todayStr();
@@ -815,29 +826,31 @@ function evStatus(e) {
   return [tr('À venir', 'Upcoming'), ''];
 }
 function newEvent(from = '') {
-  dialog(from ? tr('Dupliquer l’événement', 'Duplicate the event') : tr('Nouvel événement', 'New event'), (close) => {
+  dialog(from ? tr('Dupliquer le projet', 'Duplicate the project') : tr('Nouveau projet', 'New project'), (close) => {
     const src = events.find((e) => e.id === from);
     const name = h('input', { maxlength: 200, value: src ? src.name : '' }), dates = h('input', { maxlength: 200, placeholder: tr('Ex. 9 & 10 décembre 2027', 'E.g. 9 & 10 December 2027') });
     const d1 = h('input', { type: 'date', required: true }), d2 = h('input', { type: 'date' });
     d1.onchange = () => { if (!d2.value || d2.value < d1.value) d2.value = d1.value; };
     const pick = { midi: true, soir: false }, st = { lang: src?.lang || X.getLang() };
+    const kind = kindSelect(src?.kind || '', true);
     const pb = (slot) => h('button', { type: 'button', class: 'slotbtn', 'aria-pressed': String(pick[slot]), onclick: (e) => { pick[slot] = !pick[slot]; e.currentTarget.setAttribute('aria-pressed', String(pick[slot])); } }, cap(X.slotName(slot)));
-    const langs = h('div', { class: 'seg', role: 'group', 'aria-label': tr('Langue de l’événement', 'Event language') });
+    const langs = h('div', { class: 'seg', role: 'group', 'aria-label': tr('Langue du projet', 'Project language') });
     const drawLangs = () => langs.replaceChildren(...LANGS.map(([l, flag, n]) => h('button', { type: 'button', 'aria-pressed': String(st.lang === l), onclick: () => { st.lang = l; drawLangs(); } }, flag + ' ' + n)));
     drawLangs();
     const base = h('select', {}, h('option', { value: '' }, tr('Rien : partir de zéro', 'Nothing: start from scratch')),
       events.map((e) => h('option', { value: e.id, selected: e.id === from }, [e.name || tr('Sans nom', 'Untitled'), evDates(e)].filter(Boolean).join(' · '))));
-    return [h('label', {}, tr('Nom de l’événement', 'Event name'), name),
-      h('div', { class: 'lab' }, tr('Langue de l’événement', 'Event language')), langs,
+    return [h('label', {}, tr('C’est quoi ?', 'What is it?'), kind), h('label', {}, tr('Nom du projet', 'Project name'), name),
+      h('div', { class: 'lab' }, tr('Langue du projet', 'Project language')), langs,
       h('p', { class: 'mute hint' }, tr('Proposée en premier aux chefs d’équipe, et utilisée pour les annonces de repas.', 'Offered first to team leads, and used for meal announcements.')),
       h('div', { class: 'two' }, h('label', {}, tr('Premier jour', 'First day'), d1), h('label', {}, tr('Dernier jour', 'Last day'), d2)),
       h('div', { class: 'lab' }, tr('Repas de chaque jour', 'Meals each day')), h('div', { class: 'kind' }, pb('midi'), pb('soir')),
       h('label', {}, tr('Dates affichées (facultatif)', 'Displayed dates (optional)'), dates),
-      h('label', {}, tr('Reprendre d’un autre événement', 'Copy from another event'), base),
+      h('label', {}, tr('Reprendre d’un autre projet', 'Copy from another project'), base),
       h('p', { class: 'mute hint' }, tr('Reprend la production, le logo, le contact, les équipes (avec de nouveaux liens) et les restaurants avec leurs cartes. Les commandes ne sont pas reprises.', 'Copies the production, logo, contact, teams (with new links) and restaurants with their menus. Orders are not copied.')),
       h('button', { class: 'go wide', onclick: async (e) => {
         const first = d1.value, last = d2.value || d1.value, slots = ['midi', 'soir'].filter((s) => pick[s]);
-        if (!name.value.trim()) return toast(tr('Indique le nom de l’événement', 'Enter the event name'));
+        if (!kind.value) return toast(tr('Choisis le type de projet', 'Choose the project type'));
+        if (!name.value.trim()) return toast(tr('Indique le nom du projet', 'Enter the project name'));
         if (!first) return toast(tr('Choisis le premier jour', 'Choose the first day'));
         if (last < first) return toast(tr('Le dernier jour est avant le premier', 'The last day is before the first one'));
         if (!slots.length) return toast(tr('Choisis midi et/ou soir', 'Choose lunch and/or dinner'));
@@ -845,11 +858,11 @@ function newEvent(from = '') {
         for (let t = Date.parse(first + 'T12:00:00Z'); t <= Date.parse(last + 'T12:00:00Z') && days.length < 60; t += 86400000) days.push(new Date(t).toISOString().slice(0, 10));
         e.currentTarget.disabled = true;
         try {
-          const { id } = await api('admin/events', { method: 'POST', body: { name: name.value.trim(), dates: dates.value.trim(), lang: st.lang, days, slots, from: base.value } });
+          const { id } = await api('admin/events', { method: 'POST', body: { name: name.value.trim(), kind: kind.value, dates: dates.value.trim(), lang: st.lang, days, slots, from: base.value } });
           close(); await openEvent(id); tab = 'reglages'; render();
-          toast(tr('Événement créé : complète ses réglages', 'Event created: complete its settings'));
+          toast(tr('Projet créé : complète ses réglages', 'Project created: complete its settings'));
         } catch (x) { toast(x.message); e.currentTarget.disabled = false; }
-      } }, from ? tr('Créer la copie', 'Create the copy') : tr('Créer l’événement', 'Create the event'))];
+      } }, from ? tr('Créer la copie', 'Create the copy') : tr('Créer le projet', 'Create the project'))];
   });
 }
 function eventMenu(e) {
@@ -861,49 +874,72 @@ function eventMenu(e) {
     h('button', { class: 'wide danger', onclick: async () => {
       if (!confirm(tr(`Supprimer « ${e.name} » ?\n\nSes réglages, ses ${e.teams} équipes, leurs liens et ses ${e.orders} commandes seront effacés définitivement.`, `Delete “${e.name}”?\n\nIts settings, its ${e.teams} teams, their links and its ${e.orders} orders will be permanently erased.`))) return;
       if (!confirm(tr('Dernière confirmation : supprimer définitivement ? Pense à télécharger une sauvegarde avant si tu en as besoin.', 'Last confirmation: delete permanently? Download a backup first if you need one.'))) return;
-      try { events = await api(`admin/e/${encodeURIComponent(e.id)}`, { method: 'DELETE' }); close(); toast(tr('Événement supprimé', 'Event deleted')); renderHome(); }
+      try { events = await api(`admin/e/${encodeURIComponent(e.id)}`, { method: 'DELETE' }); close(); toast(tr('Projet supprimé', 'Project deleted')); renderHome(); }
       catch (x) { toast(x.message); }
-    } }, tr('Supprimer l’événement', 'Delete the event'))]);
+    } }, tr('Supprimer le projet', 'Delete the project'))]);
 }
+// Logo de la production du projet (sans logo envoyé : celui d'Arkane, comme sur les pages du projet).
+// Autre production sans logo : ses initiales.
+const isArkane = (p) => !p || /^arkane/i.test(p.trim());
+const evLogo = (e) => e.logo || isArkane(e.prod)
+  ? h('img', { class: 'evlogo' + (!e.logo || e.logoInv ? ' inv' : ''), src: e.logo ? '/api/photo/' + e.logo : '/logo_arkane_media.webp', alt: e.prod || 'Arkane Média', loading: 'lazy' })
+  : h('span', { class: 'evlogo initials', 'aria-hidden': 'true' }, e.prod.trim().split(/\s+/).filter((w) => /^\p{Lu}/u.test(w) || w.length > 3).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || e.prod.trim()[0].toUpperCase());
 function evRow(e) {
   const [t, c] = evStatus(e);
-  return h('div', { class: 'team2 evrow' },
+  return h('div', { class: 'team2 evrow' }, evLogo(e),
     h('button', { class: 'sum evopen', onclick: () => openEvent(e.id) },
       h('b', {}, e.name || tr('Sans nom', 'Untitled')),
-      h('span', {}, [evDates(e), e.prod].filter(Boolean).join(' · ')),
+      h('span', {}, [X.kindName(e), evDates(e), e.prod || 'Arkane Média'].filter(Boolean).join(' · ')),
       h('span', { class: 'chipsline' }, h('i', { class: c }, t), h('i', {}, X.count(e.teams, ['équipe', 'équipes'], ['team', 'teams'])), h('i', {}, X.count(e.orders, ['commande', 'commandes'], ['order', 'orders'])), e.lang === 'en' && h('i', {}, '🇬🇧'))),
     ibtn(I.more, tr('Autres actions pour ', 'More actions for ') + e.name, () => eventMenu(e)));
 }
+// Filtres de l'accueil : année (du premier jour) et production. Vides = tout.
+const homeFilter = { year: '', prod: '' };
+const evYear = (e) => (e.first || '').slice(0, 4);
+const evProd = (e) => e.prod || 'Arkane Média';
+function filterBar() {
+  const years = [...new Set(events.map(evYear).filter(Boolean))].sort().reverse(), prods = [...new Set(events.map(evProd))].sort((a, b) => a.localeCompare(b));
+  if (years.length < 2 && prods.length < 2) return null;
+  const chip = (key, v, label) => h('button', { class: 'chip', 'aria-pressed': String(homeFilter[key] === v), onclick: () => { homeFilter[key] = homeFilter[key] === v ? '' : v; renderHome(); } }, label);
+  return h('div', { class: 'filters' },
+    years.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': tr('Année', 'Year') }, chip('year', '', tr('Toutes les années', 'All years')), years.map((y) => chip('year', y, y))),
+    prods.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Production' }, chip('prod', '', tr('Toutes les productions', 'All productions')), prods.map((p) => chip('prod', p, p))));
+}
 function renderHome() {
-  setBrand(null);
+  setBrand({ color: CREWBASE });
   const t = todayStr(), done = (e) => !!e.closed || (e.last && e.last < t);
-  const now = events.filter((e) => !done(e)), past = events.filter(done);
-  const page = [h('div', { class: 'lockrow title' }, h('h1', {}, tr('Événements', 'Events')), h('button', { class: 'go small', onclick: () => newEvent() }, svg(I.plus), tr('Nouveau', 'New'))),
-    !events.length && empty(tr('Aucun événement', 'No events'), tr('Crée ton premier événement pour commencer.', 'Create your first event to get started.')),
+  if (homeFilter.year && !events.some((e) => evYear(e) === homeFilter.year)) homeFilter.year = '';
+  if (homeFilter.prod && !events.some((e) => evProd(e) === homeFilter.prod)) homeFilter.prod = '';
+  const shown = events.filter((e) => (!homeFilter.year || evYear(e) === homeFilter.year) && (!homeFilter.prod || evProd(e) === homeFilter.prod));
+  const now = shown.filter((e) => !done(e)), past = shown.filter(done);
+  const page = [h('div', { class: 'lockrow title' }, h('h1', {}, tr('Projets', 'Projects')), h('button', { class: 'go small', onclick: () => newEvent() }, svg(I.plus), tr('Nouveau', 'New'))),
+    filterBar(),
+    !events.length && empty(tr('Aucun projet', 'No projects'), tr('Crée ton premier projet pour commencer.', 'Create your first project to get started.')),
+    events.length > 0 && !shown.length && empty(tr('Aucun projet pour ce filtre', 'No projects for this filter')),
     now.length > 0 && [h('h3', { class: 'sect' }, tr('En cours et à venir', 'Ongoing and upcoming')), h('div', { class: 'card list' }, now.map(evRow))],
     past.length > 0 && [h('h3', { class: 'sect' }, tr('Passés', 'Past')), h('div', { class: 'card list' }, past.map(evRow)),
-      h('p', { class: 'mute hint' }, tr('Un événement passé reste consultable : suivi, commandes, exports et bilan.', 'A past event stays available: tracking, orders, exports and report.'))]];
+      h('p', { class: 'mute hint' }, tr('Un projet passé reste consultable : suivi, commandes, exports et bilan.', 'A past project stays available: tracking, orders, exports and report.'))]];
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, page)].flat(Infinity).filter(Boolean));
   document.body.classList.remove('dirty', 'ro'); document.body.classList.add('app', 'home');
   document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');
 }
 
-// ---------- Import depuis un autre événement : restaurants (avec leurs cartes) ou équipes ----------
+// ---------- Import depuis un autre projet : restaurants (avec leurs cartes) ou équipes ----------
 // kind : 'resto' ou 'equipes'. Les équipes importées ont de nouveaux liens, sans chef.
 async function importFrom(kind) {
   let list;
   try { list = (await api('admin/events')).filter((e) => e.id !== EV); } catch (x) { return toast(x.message); }
-  if (!list.length) return toast(tr('Aucun autre événement', 'No other event'));
+  if (!list.length) return toast(tr('Aucun autre projet', 'No other project'));
   const isR = kind === 'resto';
   dialog(isR ? tr('Importer des restaurants', 'Import restaurants') : tr('Importer des équipes', 'Import teams'), (close) => {
     const box = h('div', { class: 'imp' }), picked = new Set();
     let src = null;
-    const sel = h('select', { onchange: () => load(sel.value) }, h('option', { value: '' }, tr('Choisis un événement…', 'Choose an event…')),
+    const sel = h('select', { onchange: () => load(sel.value) }, h('option', { value: '' }, tr('Choisis un projet…', 'Choose a project…')),
       list.map((e) => h('option', { value: e.id }, [e.name || tr('Sans nom', 'Untitled'), evDates(e)].filter(Boolean).join(' · '))));
     const have = (x) => (isR ? S.restaurants : S.services).some((y) => y.name.trim().toLowerCase() === x.name.trim().toLowerCase());
     const draw = () => {
       const items = src ? (isR ? src.restaurants : src.services) : [];
-      box.replaceChildren(...(!src ? [] : !items.length ? [h('p', { class: 'mute' }, tr('Rien à importer dans cet événement.', 'Nothing to import from this event.'))]
+      box.replaceChildren(...(!src ? [] : !items.length ? [h('p', { class: 'mute' }, tr('Rien à importer dans ce projet.', 'Nothing to import from this project.'))]
         : items.map((x) => h('label', { class: 'impline' + (have(x) ? ' off' : '') },
           h('input', { type: 'checkbox', checked: picked.has(x.id), disabled: have(x), onchange: (e) => { e.target.checked ? picked.add(x.id) : picked.delete(x.id); } }),
           h('span', {}, h('b', {}, x.name), h('small', { class: 'mute' }, have(x) ? tr('déjà présent', 'already here') : isR ? [x.address, X.count(itemsOf(x).filter((i) => !i.hidden).length, ['plat', 'plats'], ['dish', 'dishes'])].filter(Boolean).join(' · ') : ''))))));
@@ -938,13 +974,15 @@ async function importFrom(kind) {
 
 // ---------- Cadre : en-tête, onglets du bas ----------
 const TABS = () => [['repas', tr('Repas', 'Meals'), I.meal], ['resto', tr('Restos', 'Restaurants'), I.store], ['equipes', tr('Équipes', 'Teams'), I.users], ['exports', 'Exports', I.export], ['reglages', tr('Réglages', 'Settings'), I.gear]];
-// Dans un événement : le titre et le bouton « Événements » ramènent à la liste.
+// Dans un projet : le titre et le bouton « Projets » ramènent à la liste.
 function header(out) {
   const inEv = !!S;
+  if (!inEv) return h('header', { class: 'top' }, wordmark(), h('div', { class: 'ttl' }, h('b', {}, 'Catering'), h('span', {}, tr('Tous les projets', 'All projects'))),
+    out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
   return h('header', { class: 'top' }, logo(() => { if (!inEv) return scrollTo({ top: 0, behavior: 'smooth' }); if (tab === 'repas' && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; restId = null; openRow = null; render(); scrollTo(0, 0); }),
-    inEv ? h('button', { class: 'ttl', title: tr('Tous les événements', 'All events'), onclick: goHome }, h('b', {}, 'Catering'), h('span', {}, S.event?.name || tr('Sans nom', 'Untitled')))
+    inEv ? h('button', { class: 'ttl', title: tr('Tous les projets', 'All projects'), onclick: goHome }, h('b', {}, 'Catering'), h('span', {}, S.event?.name || tr('Sans nom', 'Untitled')))
       : h('div', { class: 'ttl' }, h('b', {}, 'Crewbase'), h('span', {}, 'Catering')),
-    out && inEv && ibtn(I.events, tr('Tous les événements', 'All events'), goHome, 'ghost'),
+    out && inEv && ibtn(I.events, tr('Tous les projets', 'All projects'), goHome, 'ghost'),
     out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
 }
 const nav = () => h('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS().map(([id, name, ic]) => h('button', { 'aria-current': tab === id ? 'page' : null,
@@ -955,7 +993,8 @@ function loginView() {
   document.querySelectorAll('dialog').forEach((d) => d.close());
   document.body.classList.remove('dirty', 'app');
   const p = h('input', { type: 'password', autocomplete: 'current-password', required: true }), err = h('p', { class: 'danger', role: 'alert' });
-  root.replaceChildren(h('div', { class: 'login' }, logo(), langSeg(loginView), h('h1', {}, tr("Console d'administration", 'Admin console')), h('form', { class: 'card', onsubmit: async (e) => {
+  setBrand({ color: CREWBASE });
+  root.replaceChildren(h('div', { class: 'login' }, wordmark(true), langSeg(loginView), h('h1', {}, tr("Console d'administration", 'Admin console')), h('form', { class: 'card', onsubmit: async (e) => {
     e.preventDefault(); err.textContent = '';
     try { await api('admin/login', { method: 'POST', body: { password: p.value } }); await start(); }
     catch (x) { err.textContent = x.message; p.value = ''; p.focus(); }
@@ -965,8 +1004,8 @@ function render() {
   if (!S) return events && renderHome();
   setBrand(S.event);
   const view = { repas: viewMeals, resto: viewRest, equipes: viewTeams, exports: viewExports, reglages: viewSettings }[tab]();
-  // Événement clôturé : consultation seule (le serveur refuse aussi toute modification).
-  const ro = !!S.closed && h('div', { class: 'warn rowarn' }, tr('Événement clôturé : consultation seule. Pour le modifier, rouvre-le dans Réglages.', 'Event closed: view only. To edit it, reopen it in Settings.'));
+  // Projet clôturé : consultation seule (le serveur refuse aussi toute modification).
+  const ro = !!S.closed && h('div', { class: 'warn rowarn' }, tr('Projet clôturé : consultation seule. Pour le modifier, rouvre-le dans Réglages.', 'Project closed: view only. To edit it, reopen it in Settings.'));
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, ro, view), nav()].flat(Infinity).filter(Boolean));
   dirty = false;
   document.body.classList.remove('dirty', 'home');
@@ -982,7 +1021,7 @@ async function poll() {
   try { const d = await eapi('state'); if (S && !busy && !dirty && !document.querySelector('dialog[open]') && JSON.stringify(d) !== JSON.stringify(S)) { S = d; render(); } }
   catch (e) { if (e.status === 401) loginView(); else if (e.status === 404) goHome(); }
 }
-// Au démarrage : le dernier événement ouvert sur cet appareil, sinon la liste des événements.
+// Au démarrage : le dernier projet ouvert sur cet appareil, sinon la liste des projets.
 async function start() {
   if (EV) try { S = await eapi('state'); return render(); } catch (e) { if (e.status !== 404) throw e; }
   S = null; EV = null; ls.set('adminEvent', null);

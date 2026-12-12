@@ -97,7 +97,7 @@ function applyBrand() {
   document.documentElement.classList.toggle('brand-light', custom && contrast(rgb(brand.color), [255, 255, 255]) < 3);
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyBrand);
-// event : réglages de l'événement (prod, logo = id de l'image envoyée, color = #rrggbb).
+// event : réglages du projet (prod, logo = id de l'image envoyée, color = #rrggbb).
 export function setBrand(event) {
   const next = { logo: event?.logo ? '/api/photo/' + event.logo : DEF_LOGO, inv: event?.logo ? !!event.logoInv : true, alt: event?.prod || 'Arkane Media', color: /^#[0-9a-f]{6}$/i.test(event?.color || '') ? event.color : ARKANE };
   if (JSON.stringify(next) === JSON.stringify(brand)) return;
@@ -121,7 +121,7 @@ export async function publicBrand() {
 
 // ---------- Footer de toutes les pages ----------
 // Rappelé après un changement de langue : le pied de page est alors remplacé.
-// Page d'une équipe : le lien des mentions légales désigne son événement (organisateur affiché).
+// Page d'une équipe : le lien des mentions légales désigne son projet (organisateur affiché).
 let legalEvent = '';
 export const setLegalEvent = (id) => { if (id !== legalEvent) { legalEvent = id || ''; footer(); } };
 export function footer() {

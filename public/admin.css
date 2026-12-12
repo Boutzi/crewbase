@@ -164,3 +164,13 @@ body.ro .savebar,body.ro .addrow,body.ro .dashed{display:none!important}
 .impline input{width:20px;height:20px;flex:none}
 body.ro .lockrow.title button{display:none}
 .evrow .evopen b{white-space:normal;overflow:visible;text-overflow:clip}
+/* Marque Crewbase (accueil, connexion) */
+.wordmark{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;letter-spacing:-.01em;flex:none}
+.wordmark span{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--fill);color:var(--on,#fff);font-size:17px}
+.wordmark.big{font-size:26px;gap:12px}.wordmark.big span{width:46px;height:46px;border-radius:13px;font-size:25px}
+/* Liste des projets : logo de la production, filtres */
+.evlogo{width:52px;height:30px;object-fit:contain;flex:none;margin-left:2px}
+html.dark .evlogo.inv,.evlogo.inv{filter:brightness(0) invert(1)}
+html:not(.dark) .evlogo.inv{filter:none}
+.filters{display:grid;gap:8px;margin:4px 0 6px}.filters .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.evlogo.initials{display:grid;place-items:center;height:30px;border-radius:8px;background:var(--soft,#ffffff14);color:var(--ink);font-weight:800;font-size:13px;letter-spacing:.04em}

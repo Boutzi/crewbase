@@ -19,6 +19,24 @@ export const ROLES = [
 ];
 // Rôle de la liste (traduit) ; sinon le texte libre. Un ancien texte identique à un rôle de la liste est reconnu.
 export const roleEntry = (c) => ROLES.find((r) => r[0] === c?.roleId) || (!c?.roleId && ROLES.find((r) => r[1].toLowerCase() === String(c?.role || '').trim().toLowerCase()));
+// Type de projet, choisi à la création : il donne le mot employé avec les équipes (« ce tournage », « cet événement »).
+// [id, nom FR, nom EN, mot FR, mot EN, « ce/cet/cette » FR]
+export const KINDS = [
+  ['film', 'Long métrage', 'Feature film', 'tournage', 'shoot', 'ce'],
+  ['court', 'Court métrage', 'Short film', 'tournage', 'shoot', 'ce'],
+  ['serie', 'Série', 'Series', 'tournage', 'shoot', 'ce'],
+  ['pub', 'Publicité', 'Commercial', 'tournage', 'shoot', 'ce'],
+  ['clip', 'Clip', 'Music video', 'tournage', 'shoot', 'ce'],
+  ['doc', 'Documentaire', 'Documentary', 'tournage', 'shoot', 'ce'],
+  ['evenement', 'Congrès / événement', 'Conference / event', 'événement', 'event', 'cet'],
+  ['captation', 'Captation', 'Live recording', 'captation', 'recording', 'cette'],
+  ['autre', 'Autre', 'Other', 'projet', 'project', 'ce'],
+];
+// Projets d'avant les types : c'étaient des événements (congrès).
+export const kindOf = (e) => KINDS.find((k) => k[0] === e?.kind) || KINDS.find((k) => k[0] === 'evenement');
+export const kindName = (e) => { const k = kindOf(e); return L === 'en' ? k[2] : k[1]; };
+export const noun = (e) => { const k = kindOf(e); return L === 'en' ? k[4] : k[3]; };
+export const thisNoun = (e) => { const k = kindOf(e); return L === 'en' ? 'this ' + k[4] : `${k[5]} ${k[3]}`; };
 export const roleOf = (c) => { const r = roleEntry(c); return r ? r[L === 'en' ? 2 : 1] : c?.role || ''; };
 export const slotName = (slot) => (L === 'en' ? { midi: 'lunch', soir: 'dinner' }[slot] || slot : slot);
 const weekday = (d) => new Date(d + 'T12:00:00Z').getUTCDay();

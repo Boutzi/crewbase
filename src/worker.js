@@ -1,14 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import { applyMcdo } from './mcdo.js';
 import { applyBertrand } from './bertrand.js';
-import { isPast, svcView, svcsOf, assigned, parseOrderId, phoneIntl, ROLES, MAX_SVC, needsRedo, problem, label, findItem, isStale, visibleMenu } from '../public/shared.js';
+import { KINDS, isPast, svcView, svcsOf, assigned, parseOrderId, phoneIntl, ROLES, MAX_SVC, needsRedo, problem, label, findItem, isStale, visibleMenu } from '../public/shared.js';
 
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
 const fail = (error, status = 400) => json({ error }, status);
 // Messages d'erreur en anglais quand la page (chef ou console) l'est : en-tête x-lang.
 const EN = {
   "Ce lien n'est plus valable. Demande le lien de ton équipe à l'organisateur.": 'This link is no longer valid. Ask the organiser for your team’s link.',
-  'Cet événement est terminé. Merci et à bientôt !': 'This event is over. Thank you and see you soon!',
   'Indique ton prénom, ton nom et un numéro de téléphone valable.': 'Enter your first name, last name and a valid phone number.',
   "Ce repas n'existe plus": 'This meal no longer exists',
   "Ton équipe n'est pas prévue pour ce repas.": 'Your team is not planned for this meal.',
@@ -35,9 +34,9 @@ const EN = {
   'Garde au moins un jour.': 'Keep at least one day.',
   'Date invalide ou en double.': 'Invalid or duplicate date.',
   'Ce fichier n’est pas une sauvegarde valide.': 'This file is not a valid backup.',
-  'Événement clôturé : rouvre-le pour le modifier.': 'Event closed: reopen it to make changes.',
-  "Cet événement n'existe plus": 'This event no longer exists',
-  "Indique le nom de l'événement.": 'Enter the event name.',
+  'Projet clôturé : rouvre-le pour le modifier.': 'Project closed: reopen it to make changes.',
+  "Ce projet n'existe plus": 'This project no longer exists',
+  'Indique le nom du projet.': 'Enter the project name.',
   'Choisis au moins un jour et un repas.': 'Choose at least one day and one meal.',
 };
 const PARTS = [[/^Trop d'essais\. Réessaie dans (\d+) min\.$/, 'Too many attempts. Try again in $1 min.'], [/^« (.+) » a déjà été commandé : masque-le au lieu de le supprimer\.$/, '“$1” has already been ordered: hide it instead of deleting it.'], [/^Plat supprimé/, 'Deleted dish'], [/ : plus à la carte$/, ': no longer on the menu'], [/ : Plus à la carte$/, ': no longer on the menu'], [/ : Indisponible : /, ': unavailable: '], [/ : Indisponible$/, ': unavailable'], [/ : (.+) à choisir$/, ': choose $1']];
@@ -96,9 +95,9 @@ function migrate(c) {
     services: c.services.map((s) => ({ ...s, token: s.token || newToken() })), meals: c.meals.map((m) => migrateMeal(m, all)) };
 }
 
-// ---------- Plusieurs événements ----------
-// Une seule base : chaque événement range ses réglages et commandes sous « ev:<id>: ».
-// « events » : liste des événements ; « tok:<lien secret> » : événement de chaque équipe.
+// ---------- Plusieurs projets ----------
+// Une seule base : chaque projet range ses réglages et commandes sous « ev:<id>: ».
+// « events » : liste des projets ; « tok:<lien secret> » : projet de chaque équipe.
 // Communs à tous : photos, sessions admin, résumés d'archives.
 const newEvId = () => 'ev' + random(5);
 const LANGS = ['fr', 'en'];
@@ -106,13 +105,14 @@ const lastDay = (c) => c.meals.map((m) => m.date).sort().at(-1) || '';
 const firstDay = (c) => c.meals.map((m) => m.date).sort()[0] || '';
 const todayParis = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Paris' });
 const blankMeal = (date, slot, teams) => ({ id: `${date}-${slot}`, date, slot, locked: false, teams, assign: {}, services: [cleanSvc()] });
-const CLOSED = 'Événement clôturé : rouvre-le pour le modifier.';
+const CLOSED = 'Projet clôturé : rouvre-le pour le modifier.';
+const kindId = (k) => (KINDS.some((x) => x[0] === k) ? k : '');
 
 class Ev {
   constructor(store, id) { this.s = store; this.st = store.ctx.storage; this.id = id; this.pre = `ev:${id}:`; }
   key(k) { return this.pre + k; }
   config() { return this.st.get(this.key('config')); }
-  // Clés de l'événement commençant par prefix, sans « ev:<id>: » (ex. « order:2027-12-09-midi:equipe »).
+  // Clés du projet commençant par prefix, sans « ev:<id>: » (ex. « order:2027-12-09-midi:equipe »).
   async list(prefix) { return [...(await this.st.list({ prefix: this.key(prefix) }))].map(([k, v]) => [k.slice(this.pre.length), v]); }
   async state() {
     const c = await this.config(), orders = Object.fromEntries((await this.list('order:')).map(([k, v]) => [k.slice(6), v]));
@@ -140,7 +140,7 @@ class Ev {
   // Efface noms, téléphones et remarques ; garde repas, restaurants, quantités et montants pour les archives.
   async purge() {
     const c = await this.config();
-    for (const s of c.services) delete s.chef; // les liens restent : ils affichent « événement terminé »
+    for (const s of c.services) delete s.chef; // les liens restent : ils affichent « projet terminé »
     c.contact = cleanContact();
     c.closed = Date.now(); c.rev++;
     await this.st.put(this.key('config'), c);
@@ -164,7 +164,7 @@ class Ev {
     if (b.meals.some((m) => !/^\d{4}-\d\d-\d\d$/.test(m.date) || Number.isNaN(Date.parse(m.date)) || !['midi', 'soir'].includes(m.slot) || m.id !== `${m.date}-${m.slot}`)
       || new Set(b.meals.map((m) => m.id)).size !== b.meals.length) return fail('Date invalide ou en double.');
     // Les liens secrets sont gérés ici uniquement : jamais repris de ce qu'envoie la page.
-    // Une sauvegarde rechargée garde ses liens, sauf s'ils servent déjà à un autre événement.
+    // Une sauvegarde rechargée garde ses liens, sauf s'ils servent déjà à un autre projet.
     const services = [];
     for (const s of b.services) {
       const old = cur.services.find((x) => x.id === s.id), chef = restore ? (s.chef ? cleanChef(s.chef) : null) : 'chef' in s ? cleanChef(s.chef) : old?.chef || null;
@@ -196,7 +196,8 @@ class Ev {
     event.logo = /^[0-9a-f-]{36}$/.test(b.event.logo || '') ? b.event.logo : '';
     event.color = /^#[0-9a-f]{6}$/i.test(b.event.color || '') ? b.event.color.toLowerCase() : '';
     event.logoInv = !!b.event.logoInv; // logo foncé : affiché en blanc sur fond sombre
-    event.lang = LANGS.includes(b.event.lang) ? b.event.lang : cur.event?.lang || 'fr'; // langue de l'événement (annonces, accueil des chefs)
+    event.lang = LANGS.includes(b.event.lang) ? b.event.lang : cur.event?.lang || 'fr'; // langue du projet (annonces, accueil des chefs)
+    event.kind = kindId(b.event.kind) || cur.event?.kind || ''; // type : long métrage, série, congrès…
     const contact = cleanContact(b.contact);
     const closed = restore ? (Number.isFinite(b.closed) ? b.closed : null) : cur.closed;
     const next = { v: 5, rev: (cur.rev || 0) + 1, services, meals, restaurants: b.restaurants, event, contact, ...(closed ? { closed } : {}) };
@@ -205,7 +206,7 @@ class Ev {
     return json(await this.state());
   }
   // ---------- Restauration d'une sauvegarde ----------
-  // Remplace tout l'événement : réglages, liens des équipes, commandes. Les photos du fichier sont rechargées, les résumés d'archives ajoutés.
+  // Remplace tout le projet : réglages, liens des équipes, commandes. Les photos du fichier sont rechargées, les résumés d'archives ajoutés.
   async restore(d) {
     const s = d?.state;
     if (!s || s.v !== 5 || !s.orders || typeof s.orders !== 'object') return fail('Ce fichier n’est pas une sauvegarde valide.');
@@ -285,7 +286,7 @@ export class Store extends DurableObject {
     super(ctx, env);
     ctx.blockConcurrencyWhile(() => this.upgrade());
   }
-  // Ancienne base à un seul événement : elle devient le premier événement de la liste, sans rien perdre.
+  // Ancienne base à un seul projet : elle devient le premier projet de la liste, sans rien perdre.
   // Les nouvelles clés sont écrites avant que les anciennes soient effacées.
   async upgrade() {
     const st = this.ctx.storage;
@@ -324,25 +325,25 @@ export class Store extends DurableObject {
   }
   async ids() { return (await this.ctx.storage.get('events')) || []; }
   async ev(id) { return (await this.ids()).includes(id) ? new Ev(this, id) : null; }
-  // Liste des événements pour l'accueil de la console : les prochains d'abord, puis les terminés.
+  // Liste des projets pour l'accueil de la console : les prochains d'abord, puis les terminés.
   async events() {
     const out = [];
     for (const id of await this.ids()) {
       const ev = new Ev(this, id), c = await ev.config();
       if (!c) continue;
       const orders = (await ev.list('order:')).filter(([, o]) => o.lines?.length).length;
-      out.push({ id, ...Object.fromEntries(['name', 'prod', 'dates', 'place', 'logo', 'logoInv', 'color', 'lang'].map((k) => [k, c.event?.[k] ?? ''])),
+      out.push({ id, ...Object.fromEntries(['name', 'prod', 'dates', 'place', 'logo', 'logoInv', 'color', 'lang', 'kind'].map((k) => [k, c.event?.[k] ?? ''])),
         first: firstDay(c), last: lastDay(c), closed: c.closed || null, teams: c.services.length, meals: c.meals.length, orders });
     }
     const t = todayParis(), done = (e) => !!e.closed || e.last < t;
     return out.sort((a, z) => done(a) - done(z) || (done(a) ? z.last.localeCompare(a.last) : a.first.localeCompare(z.first)));
   }
-  // Nouvel événement. Avec « from » : reprend production, contact, équipes (nouveaux liens, sans chefs) et restaurants d'un autre.
+  // Nouvel projet. Avec « from » : reprend production, contact, équipes (nouveaux liens, sans chefs) et restaurants d'un autre.
   async createEvent(b) {
     const name = text(b?.name, 200), lang = LANGS.includes(b?.lang) ? b.lang : 'fr';
     const days = [...new Set(Array.isArray(b?.days) ? b.days : [])].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d))).sort().slice(0, 60);
     const slots = ['midi', 'soir'].filter((s) => (Array.isArray(b?.slots) ? b.slots : []).includes(s));
-    if (!name) return fail("Indique le nom de l'événement.");
+    if (!name) return fail('Indique le nom du projet.');
     if (!days.length || !slots.length) return fail('Choisis au moins un jour et un repas.');
     const base = b.from ? await (await this.ev(b.from))?.config() : null;
     const services = (base?.services || []).map((s) => ({ id: s.id, name: s.name, token: newToken() }));
@@ -350,7 +351,7 @@ export class Store extends DurableObject {
     const restaurants = structuredClone(base?.restaurants || []);
     for (const r of restaurants) { for (const s of r.sections || []) for (const i of s.items || []) i.out = false; for (const g of r.groups || []) for (const ch of g.choices || []) ch.out = false; }
     const event = { prod: base?.event?.prod || '', name, dates: text(b.dates, 200), place: base?.event?.place || '', address: base?.event?.address || '',
-      logo: base?.event?.logo || '', color: base?.event?.color || '', logoInv: !!base?.event?.logoInv, lang };
+      logo: base?.event?.logo || '', color: base?.event?.color || '', logoInv: !!base?.event?.logoInv, lang, kind: kindId(b.kind) || base?.event?.kind || '' };
     const teams = services.map((s) => s.id);
     const c = { v: 5, rev: 1, services, restaurants, event, contact: cleanContact(base?.contact), meals: days.flatMap((d) => slots.map((s) => blankMeal(d, s, teams))) };
     const id = newEvId(), ev = new Ev(this, id);
@@ -362,7 +363,7 @@ export class Store extends DurableObject {
   }
 
   // ---------- Effacement automatique des données personnelles ----------
-  // Une seule alarme : la prochaine échéance parmi les événements en cours.
+  // Une seule alarme : la prochaine échéance parmi les projets en cours.
   async schedule() {
     let at = null;
     for (const id of await this.ids()) { const c = await new Ev(this, id).config(), t = c && !c.closed && purgeAt(c); if (t && (!at || t < at)) at = t; }
@@ -383,7 +384,9 @@ export class Store extends DurableObject {
     const id = /^[0-9a-f]{48}$/.test(token) && (await this.ctx.storage.get('tok:' + token)), ev = id && (await this.ev(id));
     const c = ev && (await ev.config()), team = c?.services.find((s) => s.token === token);
     if (!team) return fail("Ce lien n'est plus valable. Demande le lien de ton équipe à l'organisateur.", 403);
-    if (c.closed) return fail("Cet événement est terminé. Merci et à bientôt !", 410);
+    // Fin du projet, avec le mot de son type : « Ce tournage est terminé », « This shoot is over ».
+    if (c.closed) { const k = KINDS.find((x) => x[0] === c.event?.kind) || KINDS.find((x) => x[0] === 'evenement'), f = k[5] === 'cette';
+      return fail(req.headers.get('x-lang') === 'en' ? `This ${k[4]} is over. Thank you and see you soon!` : `${k[5][0].toUpperCase() + k[5].slice(1)} ${k[3]} est terminé${f ? 'e' : ''}. Merci et à bientôt !`, 410); }
     if (route === 'GET /api/chef/state') return json(await ev.teamState(team));
     if (route === 'PUT /api/chef/order') return ev.saveOrder(await req.json(), team, false);
     if (route === 'PUT /api/chef/profile') {
@@ -407,8 +410,8 @@ export class Store extends DurableObject {
       const f = await this.ctx.storage.get('photo:' + p.slice(11));
       return f ? new Response(f.data, { headers: { 'content-type': f.type, 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=86400' } }) : fail('Introuvable', 404);
     }
-    // Page des mentions légales : l'organisateur d'un événement (nom seul, jamais le téléphone).
-    // ?e=<événement> depuis la page d'une équipe ; sinon l'événement en cours ou le prochain.
+    // Page des mentions légales : l'organisateur d'un projet (nom seul, jamais le téléphone).
+    // ?e=<projet> depuis la page d'une équipe ; sinon le projet en cours ou le prochain.
     if (route === 'GET /api/public/info') {
       const list = await this.events(), e = list.find((x) => x.id === url.searchParams.get('e')) || list[0];
       const c = e && (await new Ev(this, e.id).config());
@@ -470,11 +473,11 @@ export class Store extends DurableObject {
       await this.ctx.storage.put('photo:' + pid, { type, data });
       return json({ id: pid, type });
     }
-    // Routes d'un événement : /api/admin/e/<événement>/…
+    // Routes d'un projet : /api/admin/e/<projet>/…
     const [, eid, rest = ''] = p.match(/^\/api\/admin\/e\/([\w-]+)(\/.*)?$/) || [];
     if (!eid) return fail('Introuvable', 404);
     const ev = await this.ev(eid);
-    if (!ev) return fail("Cet événement n'existe plus", 404);
+    if (!ev) return fail("Ce projet n'existe plus", 404);
     const r = `${req.method} ${rest}`;
     if (r === 'DELETE ') {
       await ev.remove();

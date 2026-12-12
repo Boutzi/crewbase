@@ -145,7 +145,7 @@ ${s.timed ? `<tr><td>${tr('Commandes avant l’heure limite', 'Orders before the
 <tr><td>${tr('« On ne mange pas »', '“Not eating”')}</td><td class="n">${s.none}</td></tr>
 <tr><td>${tr('Repas organisés', 'Meals organised')}</td><td class="n">${s.meals.length}</td></tr>
 </tbody></table></div></div>
-${prev ? `<p class="note">${tr('Comparaison avec l’édition précédente : ', 'Compared with the previous edition: ')}${esc(prev.name)}${prev.dates ? ' (' + esc(prev.dates) + ')' : ''}.</p>` : `<p class="note">${tr('La comparaison avec l’édition précédente apparaîtra ici dès le prochain événement clôturé.', 'The comparison with the previous edition will appear here once the next event is closed.')}</p>`}
+${prev ? `<p class="note">${tr('Comparaison avec l’édition précédente : ', 'Compared with the previous edition: ')}${esc(prev.name)}${prev.dates ? ' (' + esc(prev.dates) + ')' : ''}.</p>` : `<p class="note">${tr('La comparaison avec l’édition précédente apparaîtra ici dès le prochain projet clôturé.', 'The comparison with the previous edition will appear here once the next project is closed.')}</p>`}
 ${s.unpriced ? `<p class="note">⚠️ ${tr(`${s.unpriced} article(s) sans prix ne sont pas comptés.`, `${s.unpriced} item(s) without a price are not counted.`)}</p>` : ''}
 ${s.timed ? `<p class="note">${tr('Commandes « à l’heure » : dernière validation par l’équipe avant l’heure limite du service. Les ajouts faits par l’organisateur ne comptent pas.', 'Orders “on time”: the team’s last confirmation came before the sitting’s deadline. Additions made by the organiser do not count.')}</p>` : ''}
 <button class="print" onclick="print()">${tr('Imprimer · PDF', 'Print · PDF')}</button>

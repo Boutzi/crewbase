@@ -2,7 +2,7 @@ import { h, toast, api, ls, openModal, stepper, svg, ICONS, logo, footer, setBra
 import * as X from './shared.js';
 
 const root = document.getElementById('app');
-// /e#<token> pour une équipe ; /e#admin=<événement>/<équipe> quand l'admin (connecté) modifie à sa place.
+// /e#<token> pour une équipe ; /e#admin=<projet>/<équipe> quand l'admin (connecté) modifie à sa place.
 const hash = location.hash.slice(1);
 const admin = hash.startsWith('admin=') ? hash.slice(6) : null;
 const [adminEv, adminTeam] = (admin || '').split('/');
@@ -264,7 +264,7 @@ function langView() {
   return [topbar(null, S.event.name || 'Repas · Meals', S.team.name),
     h('section', { class: 'hello' }, h('div', {}, h('span', {}, 'Bienvenue · Welcome'), h('h1', {}, S.team.name))),
     h('section', { class: 'card langpick' }, h('h2', {}, 'Choisis ta langue · Choose your language'),
-      // La langue de l'événement est proposée en premier.
+      // La langue du projet est proposée en premier.
       (S.event.lang === 'en' ? [...LANGS].reverse() : LANGS).map(([l, flag, name]) => h('button', { class: 'wide big', onclick: () => { useLang(l); render(); scrollTo(0, 0); } }, h('span', { 'aria-hidden': 'true' }, flag), name)))];
 }
 function profileView() {
@@ -294,7 +294,7 @@ function profileView() {
       h('div', { class: 'langs', role: 'group', 'aria-label': tr('Langue', 'Language') }, LANGS.map(([l, flag, name]) =>
         h('button', { type: 'button', class: 'chip', 'aria-pressed': String(X.getLang() === l), onclick: () => switchTo(l) }, `${flag} ${name}`))),
       h('button', { class: 'go wide big' }, c.first ? tr('Enregistrer', 'Save') : tr('Continuer', 'Continue')),
-      h('p', { class: 'privacy' }, tr('Ton nom et ton numéro servent seulement à organiser les repas de cet événement. Ils sont effacés automatiquement 7 jours après le dernier repas. ', 'Your name and number are only used to organise the meals for this event. They are deleted automatically 7 days after the last meal. '), h('a', { href: tr('/legal#confidentialite', '/legal?lang=en#confidentialite'), target: '_blank' }, tr('En savoir plus', 'Learn more'))))];
+      h('p', { class: 'privacy' }, tr(`Ton nom et ton numéro servent seulement à organiser les repas de ${X.thisNoun(S.event)}. Ils sont effacés automatiquement 7 jours après le dernier repas. `, `Your name and number are only used to organise the meals for ${X.thisNoun(S.event)}. They are deleted automatically 7 days after the last meal. `), h('a', { href: tr('/legal#confidentialite', '/legal?lang=en#confidentialite'), target: '_blank' }, tr('En savoir plus', 'Learn more'))))];
 }
 
 function contactCard() {
@@ -427,7 +427,7 @@ async function poll() {
     if (first && admin && new URLSearchParams(location.search).get('repas')) open(new URLSearchParams(location.search).get('repas'));
     render();
   } catch (e) {
-    if (!S || e.status === 403 || e.status === 401 || e.status === 410) { S = null; root.replaceChildren(h('header', { class: 'brand' }, logo()), h('h1', {}, e.status === 410 ? tr('Événement terminé', 'Event over') : e.status === 403 ? tr('Lien non valable', 'Invalid link') : e.status === 401 ? 'Session expirée' : tr('Connexion impossible', 'Cannot connect')), h('p', {}, e.message), e.status === 401 ? h('a', { class: 'btn', href: '/admin' }, "Aller à l'admin") : e.status === 403 || e.status === 410 ? '' : h('button', { onclick: () => location.reload() }, tr('Réessayer', 'Try again'))); }
+    if (!S || e.status === 403 || e.status === 401 || e.status === 410) { S = null; root.replaceChildren(h('header', { class: 'brand' }, logo()), h('h1', {}, e.status === 410 ? tr('C’est terminé', 'It’s over') : e.status === 403 ? tr('Lien non valable', 'Invalid link') : e.status === 401 ? 'Session expirée' : tr('Connexion impossible', 'Cannot connect')), h('p', {}, e.message), e.status === 401 ? h('a', { class: 'btn', href: '/admin' }, "Aller à l'admin") : e.status === 403 || e.status === 410 ? '' : h('button', { onclick: () => location.reload() }, tr('Réessayer', 'Try again'))); }
   }
 }
 footer();
