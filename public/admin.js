@@ -562,7 +562,7 @@ function viewTeams() {
     } }, n, h('button', { class: 'go', 'aria-label': tr('Ajouter', 'Add') }, svg(I.plus))),
     S.services.length ? h('div', { class: 'card list' }, S.services.map((s) => h('div', { class: 'team2', 'data-id': s.id },
       S.services.length > 1 && h('span', { class: 'grip', title: tr('Glisser pour changer l’ordre', 'Drag to reorder'), 'aria-hidden': 'true', onpointerdown: dragTeam }, svg(I.grip)),
-      h('div', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.first} ${s.chef.last}${s.chef.lang === 'en' ? tr(' · 🇬🇧 anglais', ' · 🇬🇧 English') : ''}` : tr('Chef inconnu', 'Team lead unknown'))),
+      h('div', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.lang === 'en' ? '🇬🇧' : '🇫🇷'} ${s.chef.first} ${s.chef.last}` : tr('Chef inconnu', 'Team lead unknown'))),
       s.chef && X.phoneIntl(s.chef.phone) && h('a', { class: 'btn ib', href: 'https://wa.me/' + X.phoneIntl(s.chef.phone), target: '_blank', 'aria-label': tr('WhatsApp à ', 'WhatsApp ') + s.chef.first, title: 'WhatsApp' }, svg(ICONS.whatsapp)),
       ibtn(I.copy, tr('Copier le lien de ', 'Copy the link of ') + s.name, () => copy(linkOf(s))),
       ibtn(I.qr, tr('QR code de ', 'QR code of ') + s.name, () => showQr(s)),
@@ -674,6 +674,7 @@ function viewSettings() {
     if (!f.cfirst.value.trim() || !f.clast.value.trim()) return toast(tr('Indique le prénom et le nom du contact', 'Enter the contact’s first and last name'));
     if (!X.phoneIntl(f.phone.value)) return toast(tr('Numéro de téléphone illisible', 'Unreadable phone number'));
     document.activeElement?.blur();
+    if (f.brand.color) remember(f.brand.color);
     change((c) => { c.event = { prod: f.prod.value.trim(), logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value, lang: f.elang.value, kind: f.kind.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value }; });
   } },
   productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Projet', 'Project')), h('label', {}, tr('Type de projet', 'Project type'), (f.kind = kindSelect(S.event.kind || 'evenement'))), field('name', tr("Nom du projet", 'Project name'), S.event.name), field('dates', tr('Dates affichées', 'Displayed dates'), S.event.dates),
@@ -731,7 +732,12 @@ function productionCard(f, field) {
     if (found === null) { found = []; if (src) logoColors(src).then((x) => { found = x; draw(); }); }
     const pick = (c) => { st.color = c; remember(c); markDirty(); draw(); };
     // Pendant qu'on glisse dans le sélecteur : aperçu seulement, sans redessiner (le sélecteur du téléphone resterait sinon fermé).
-    const live = (c) => { st.color = c; markDirty(); const p = box.querySelector('.bprev'); if (p) p.style.cssText = Object.entries(brandVars(c, false)).map(([k, v]) => `${k}:${v}`).join(';'); };
+    const live = (c) => {
+      st.color = c; markDirty();
+      const p = box.querySelector('.bprev'); if (p) p.style.cssText = Object.entries(brandVars(c, false)).map(([k, v]) => `${k}:${v}`).join(';');
+      box.querySelectorAll('.sw:not(.custom)').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      const cu = box.querySelector('.sw.custom'); if (cu) { cu.style.background = c; cu.setAttribute('aria-pressed', 'true'); }
+    };
     const near = (a, b) => { const x = rgb(a), y = rgb(b); return x.reduce((t, v, i) => t + Math.abs(v - y[i]), 0) < 40; };
     // Pastilles : couleurs du logo (s'il y en a un), puis les 5 dernières choisies sur cet appareil, et la couleur actuelle.
     const chips = [...(src ? found : []), ...recentColors(), st.color].reduce((l, c) => (l.some((x) => near(x, c)) ? l : [...l, c]), []);
@@ -758,7 +764,7 @@ function productionCard(f, field) {
           st.logo && h('button', { type: 'button', class: 'link', onclick: () => { st.logo = ''; st.color = arkane ? ARKANE : CREWBASE; found = null; markDirty(); draw(); } }, arkane ? tr('Revenir au logo Arkane', 'Back to the Arkane logo') : tr('Retirer le logo', 'Remove the logo'))), fileIn),
       h('div', { class: 'lab' }, tr('Couleur dominante', 'Main colour')),
       h('div', { class: 'swatches' }, chips.map((c) => h('button', { type: 'button', class: 'sw', style: `background:${c}`, 'aria-pressed': String(c.toLowerCase() === st.color.toLowerCase() || (near(c, st.color) && !chips.some((x) => x.toLowerCase() === st.color.toLowerCase()))), 'aria-label': tr('Couleur ', 'Colour ') + c, title: c === ARKANE ? tr('Bleu Arkane', 'Arkane blue') : c, onclick: () => pick(c) })),
-        h('label', { class: 'sw custom', title: tr('Autre couleur', 'Other colour') }, '+', h('input', { type: 'color', value: st.color, oninput: (e) => live(e.target.value), onchange: (e) => pick(e.target.value) }))),
+        h('label', { class: 'sw custom', title: tr('Autre couleur', 'Other colour') }, '+', h('input', { type: 'color', value: st.color, oninput: (e) => live(e.target.value), onchange: (e) => live(e.target.value) }))),
       !found.length && st.logo ? h('p', { class: 'mute small' }, tr('Aucune couleur franche trouvée dans le logo : choisis-en une avec +.', 'No strong colour found in the logo: pick one with +.')) : '',
       h('div', { class: 'bprev', style: Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';') },
         h('div', { class: 'bhero' }, h('small', {}, tr('Aperçu', 'Preview')), h('b', {}, tr('Jeudi, midi', 'Thursday, lunch')), h('span', { class: 'bcta' }, tr('Commander', 'Order'))),
