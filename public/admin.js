@@ -5,9 +5,6 @@ const tr = X.tr;
 // Langue de la console : réglage personnel, gardé sur l'appareil (par défaut, celle du navigateur).
 function useLang(l) { X.setLang(l); ls.set('adminLang', X.getLang()); document.documentElement.lang = X.getLang(); footer(); }
 useLang(ls.get('adminLang') || (/^fr\b/i.test(navigator.language || 'fr') ? 'fr' : 'en'));
-// Dans un projet, la console parle la langue du projet (écrans, debriefs, annonces) ; ailleurs, celle choisie sur la liste des projets.
-const homeLang = () => ls.get('adminLang') || 'fr';
-function inLang(l) { if (X.getLang() === l) return; X.setLang(l); document.documentElement.lang = X.getLang(); footer(); }
 const LANGS = [['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English']];
 // Marque de l'application (accueil, connexion) : neutre, au-dessus des productions. Nom provisoire.
 const MARK = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--signal)"/><path d="M41.96 23.64A13 13 0 1 0 41.96 40.36" fill="none" stroke="var(--on-signal)" stroke-width="7" stroke-linecap="round"/><circle cx="46.5" cy="32" r="3.6" fill="var(--on-signal)"/></svg>';
@@ -1052,7 +1049,6 @@ function filterBar() {
     fams.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': tr('Type', 'Type') }, chip('type', '', tr('Tous les types', 'All types')), fams.map(([f, fr, en]) => chip('type', f, tr(fr, en)))));
 }
 function renderHome() {
-  inLang(homeLang());
   setBrand({ color: CREWBASE });
   const t = todayStr(), done = (e) => !!e.closed || (e.last && e.last < t);
   if (homeFilter.year && !events.some((e) => evYear(e) === homeFilter.year)) homeFilter.year = '';
@@ -1228,7 +1224,7 @@ const nav = () => tool === 'regie' ? navBar(REGIE_TABS().map(([id, n, ic]) => [i
   : tool === 'repas' ? navBar(TABS(), tab, (id) => { if (tab === id && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = id; restId = null; openRow = null; render(); scrollTo(0, 0); })
   : null;
 function loginView() {
-  S = null; inLang(homeLang());
+  S = null;
   document.querySelectorAll('dialog').forEach((d) => d.close());
   document.body.classList.remove('dirty', 'app');
   const p = h('input', { type: 'password', autocomplete: 'current-password', required: true }), err = h('p', { class: 'danger', role: 'alert' });
@@ -1241,7 +1237,6 @@ function loginView() {
 }
 function render() {
   if (!S) return events && renderHome();
-  inLang(S.event.lang === 'en' ? 'en' : 'fr');
   setBrand(S.event);
   if (!setupDone() && tool && tool !== 'params') tool = 'params';
   if (!TABS().some((t) => t[0] === tab)) tab = 'repas';
