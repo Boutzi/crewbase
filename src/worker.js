@@ -33,6 +33,9 @@ const EN = {
   'Données invalides': 'Invalid data',
   'Garde au moins un jour.': 'Keep at least one day.',
   'Date invalide ou en double.': 'Invalid or duplicate date.',
+  'Décalage invalide.': 'Invalid shift.',
+  'Ce jour n’existe plus.': 'This day no longer exists.',
+  'Ce jour existe déjà.': 'This day already exists.',
   'Ce fichier n’est pas une sauvegarde valide.': 'This file is not a valid backup.',
   'Projet clôturé : rouvre-le pour le modifier.': 'Project closed: reopen it to make changes.',
   "Ce projet n'existe plus": 'This project no longer exists',
@@ -203,6 +206,39 @@ class Ev {
     const next = { v: 5, rev: (cur.rev || 0) + 1, services, meals, restaurants: b.restaurants, event, contact, ...(closed ? { closed } : {}) };
     if (restore) return next;
     await this.st.put(this.key('config'), next); await this.reindex(cur.services, next.services); await this.s.schedule();
+    return json(await this.state());
+  }
+  // ---------- Changer les dates ----------
+  // Un jour vers une autre date ({ from, to }), ou tout le projet décalé de N jours ({ by }).
+  // Les repas gardent leurs réglages et leurs commandes (rangées sous l'identifiant du repas, qui contient la date).
+  async move(b, rev) {
+    const c = await this.config();
+    if (c.closed) return fail(CLOSED, 423);
+    if (rev !== c.rev) return fail("L'admin a été modifié ailleurs : la page a été rechargée, refais ta modification.", 409);
+    const iso = (d) => /^\d{4}-\d\d-\d\d$/.test(d || '') && !Number.isNaN(Date.parse(d));
+    const plus = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    let map;
+    if (b.by != null) {
+      const n = Math.trunc(Number(b.by));
+      if (!n || Math.abs(n) > 3650) return fail('Décalage invalide.');
+      map = (d) => plus(d, n);
+    } else {
+      if (!iso(b.from) || !iso(b.to)) return fail('Date invalide ou en double.');
+      if (!c.meals.some((m) => m.date === b.from)) return fail('Ce jour n’existe plus.', 409);
+      if (b.from !== b.to && c.meals.some((m) => m.date === b.to)) return fail('Ce jour existe déjà.');
+      map = (d) => (d === b.from ? b.to : d);
+    }
+    const ren = {};
+    for (const m of c.meals) { const d = map(m.date), id = `${d}-${m.slot}`; if (id !== m.id) ren[m.id] = id; m.date = d; m.id = id; }
+    c.meals.sort((a, z) => (a.id < z.id ? -1 : 1));
+    // Commandes : nouvelles clés écrites d'abord, puis les anciennes retirées (aucune collision : les nouveaux jours étaient libres ou tout bouge ensemble).
+    const moves = (await this.list('order:')).map(([k, v]) => { const [, meal, ...rest] = k.split(':'); return ren[meal] ? [k, ['order', ren[meal], ...rest].join(':'), v] : null; }).filter(Boolean);
+    const put = Object.fromEntries(moves.map(([, nk, v]) => [this.key(nk), v])), gone = new Set(Object.keys(put));
+    const del = moves.map(([k]) => this.key(k)).filter((k) => !gone.has(k));
+    c.rev++;
+    for (let i = 0, e = Object.entries(put); i < e.length; i += 100) await this.st.put(Object.fromEntries(e.slice(i, i + 100)));
+    for (let i = 0; i < del.length; i += 100) await this.st.delete(del.slice(i, i + 100));
+    await this.st.put(this.key('config'), c); await this.s.schedule();
     return json(await this.state());
   }
   // ---------- Restauration d'une sauvegarde ----------
@@ -498,6 +534,7 @@ export class Store extends DurableObject {
       }
       await ev.purge(); await this.schedule(); return json(await ev.state());
     }
+    if (r === 'POST /move') { const b = await req.json(); return ev.move(b, b.rev); }
     if (r === 'POST /reopen') {
       const c = await ev.config();
       if (purgeAt(c) <= Date.now()) return fail('Ajoute d’abord des jours de repas à venir : sinon les données seraient effacées aussitôt.', 409);

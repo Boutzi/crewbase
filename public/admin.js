@@ -55,6 +55,7 @@ const I = {
   search: '<path fill="currentColor" d="M10.5 3a7.5 7.5 0 0 1 6 12l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/>',
   events: '<path fill="currentColor" d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2ZM5 9v10h14V9H5Zm2 2h4v3H7v-3Z"/>',
   pin: '<path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>',
+  edit: '<path fill="currentColor" d="M3 17.2V21h3.8l11-11-3.8-3.8-11 11Zm17.7-10.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8Z"/>',
 };
 
 // Exécute un appel admin qui renvoie le nouvel état. Une session expirée ramène à la connexion.
@@ -610,6 +611,31 @@ function daysCard() {
     change((c) => (c.meals = c.meals.filter((x) => x.id !== id)), null);
   };
   const date = h('input', { type: 'date', required: true, 'aria-label': tr('Jour à ajouter', 'Day to add'), oninput: (e) => e.stopPropagation() });
+  // Changer les dates : un jour, ou tout le projet décalé. Les repas gardent leurs restaurants et leurs commandes.
+  const shown = () => S.event.dates && h('p', { class: 'mute hint' }, tr(`Pense à mettre à jour les dates affichées (« ${S.event.dates} ») plus bas.`, `Remember to update the displayed dates (“${S.event.dates}”) below.`));
+  const moveDay = (d) => ready() && dialog(tr('Changer la date', 'Change the date'), (close) => {
+    const to = h('input', { type: 'date', value: d, required: true });
+    return [h('p', {}, X.dayName(d) + ' ' + d.slice(0, 4)), h('label', {}, tr('Nouvelle date', 'New date'), to),
+      h('p', { class: 'mute hint' }, tr('Les repas de ce jour gardent leurs restaurants, horaires et commandes.', 'The meals of this day keep their restaurants, times and orders.')), shown(),
+      h('button', { class: 'go wide', onclick: async () => {
+        if (!to.value || to.value === d) return close();
+        if (days.includes(to.value)) return toast(tr('Ce jour existe déjà', 'This day already exists'));
+        if (await run(() => eapi('move', { method: 'POST', body: { rev: S.rev, from: d, to: to.value } }), tr('Date changée', 'Date changed'))) close();
+      } }, tr('Changer la date', 'Change the date'))];
+  });
+  const shiftAll = () => ready() && dialog(tr('Décaler tout le projet', 'Shift the whole project'), (close) => {
+    const first = h('input', { type: 'date', value: days[0], required: true });
+    const info = h('p', { class: 'mute hint' });
+    const diff = () => Math.round((Date.parse(first.value + 'T12:00:00Z') - Date.parse(days[0] + 'T12:00:00Z')) / 864e5);
+    const upd = () => { const n = first.value ? diff() : 0; info.textContent = !n ? tr('Choisis le nouveau premier jour.', 'Choose the new first day.') : tr(`Tous les jours avancent ou reculent de ${X.count(Math.abs(n), ['jour', 'jours'], [])} (${n > 0 ? 'plus tard' : 'plus tôt'}). Repas, restaurants et commandes suivent.`, `Every day moves ${X.count(Math.abs(n), [], ['day', 'days'])} ${n > 0 ? 'later' : 'earlier'}. Meals, restaurants and orders follow.`); };
+    first.oninput = upd; upd();
+    return [h('label', {}, tr('Nouveau premier jour', 'New first day'), first), info, shown(),
+      h('button', { class: 'go wide', onclick: async () => {
+        const n = first.value ? diff() : 0;
+        if (!n) return close();
+        if (await run(() => eapi('move', { method: 'POST', body: { rev: S.rev, by: n } }), tr('Dates décalées', 'Dates shifted'))) close();
+      } }, tr('Décaler', 'Shift'))];
+  });
   const pick = { midi: true, soir: false };
   const pb = (slot) => h('button', { type: 'button', class: 'slotbtn', 'aria-pressed': String(pick[slot]), onclick: (e) => { pick[slot] = !pick[slot]; e.currentTarget.setAttribute('aria-pressed', String(pick[slot])); } }, cap(X.slotName(slot)));
   const add = (e) => {
@@ -623,9 +649,11 @@ function daysCard() {
   };
   return h('details', { class: 'card fold', open: openSecs.has('days'), ontoggle: (e) => (e.target.open ? openSecs.add('days') : openSecs.delete('days')) },
     h('summary', {}, h('div', { class: 'sum' }, h('b', {}, tr('Jours', 'Days')), h('span', {}, `${X.count(days.length, ['jour', 'jours'], ['day', 'days'])} · ${X.count(S.meals.length, ['repas', 'repas'], ['meal', 'meals'])}`))),
-    days.map((d) => h('div', { class: 'item' }, h('span', { class: 'nm' }, X.dayName(d)),
+    days.map((d) => h('div', { class: 'item' }, h('button', { type: 'button', class: 'nm daybtn', title: tr('Changer la date', 'Change the date'), onclick: () => moveDay(d) }, X.dayName(d), svg(I.edit)),
       ['midi', 'soir'].map((slot) => h('button', { class: 'slotbtn', 'aria-pressed': String(has(d, slot)), 'aria-label': tr(`${cap(slot)} du ${full(d)}`, `${full(d)}, ${X.slotName(slot)}`), onclick: () => toggle(d, slot) }, cap(X.slotName(slot)))))),
-    h('form', { class: 'addrow', onsubmit: add }, date, pb('midi'), pb('soir'), h('button', { class: 'go', 'aria-label': tr('Ajouter ce jour', 'Add this day') }, svg(I.plus))));
+    h('form', { class: 'addrow', onsubmit: add }, date, pb('midi'), pb('soir'), h('button', { class: 'go', 'aria-label': tr('Ajouter ce jour', 'Add this day') }, svg(I.plus))),
+    h('p', { class: 'mute hint' }, tr('Touche un jour pour changer sa date.', 'Tap a day to change its date.')),
+    days.length > 1 && h('button', { type: 'button', class: 'wide dashed', onclick: shiftAll }, tr('Décaler tout le projet…', 'Shift the whole project…')));
 }
 // Rôle du contact : choisi dans la liste (traduit sur les pages en anglais) ou écrit à la main avec « Autre ».
 function rolePick(c) {
