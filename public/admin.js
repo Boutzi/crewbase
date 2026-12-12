@@ -1004,7 +1004,8 @@ function evRow(e) {
   return h('div', { class: 'evline', role: 'button', tabindex: 0, onclick: () => openEvent(e.id), onkeydown: (x) => x.key === 'Enter' && openEvent(e.id) },
     h('span', { class: 'evico' }, k || h('span', {}, (e.name || '?').trim()[0].toUpperCase())),
     h('span', { class: 'sum' }, h('b', {}, e.name || tr('Sans nom', 'Untitled')),
-      h('span', {}, [evDates(e), e.prod].filter(Boolean).join(' · ') || tr('Production à indiquer', 'Production to fill in'))),
+      evDates(e) && h('span', { class: 'ln' }, evDates(e)),
+      h('span', { class: 'ln' + (e.prod ? '' : ' warntext') }, e.prod || tr('Production à indiquer', 'Production to fill in'))),
     h('span', { class: 'evst ' + c }, t),
     evMore(e));
 }

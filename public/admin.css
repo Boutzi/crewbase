@@ -402,3 +402,5 @@ details.svcard[open]>summary{margin-bottom:8px;padding-bottom:12px;border-bottom
 .mteam .svcpick{margin:0;gap:4px;flex-wrap:nowrap}
 .mteam .svcpick button{width:32px;min-width:32px;min-height:32px;padding:0;border-radius:10px;font-weight:750;font-variant-numeric:tabular-nums;border-color:var(--line)}
 .mteam .svcpick [aria-pressed=true]{background:color-mix(in oklch,var(--accent) 22%,transparent);border-color:var(--accent);color:var(--accent)}
+.evline .sum .ln{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evline .sum .ln.warntext{font-size:13px}
