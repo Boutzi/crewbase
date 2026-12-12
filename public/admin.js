@@ -614,11 +614,9 @@ function daysCard() {
   };
   const date = h('input', { type: 'date', required: true, 'aria-label': tr('Jour à ajouter', 'Day to add'), oninput: (e) => e.stopPropagation() });
   // Changer les dates : un jour, ou tout le projet décalé. Les repas gardent leurs restaurants et leurs commandes.
-  const shown = () => S.event.dates && h('p', { class: 'mute hint' }, tr(`Pense à mettre à jour les dates affichées (« ${S.event.dates} ») plus bas.`, `Remember to update the displayed dates (“${S.event.dates}”) below.`));
   const moveDay = (d) => ready() && dialog(tr('Changer la date', 'Change the date'), (close) => {
     const to = h('input', { type: 'date', value: d, required: true });
     return [h('p', {}, X.dayName(d) + ' ' + d.slice(0, 4)), h('label', {}, tr('Nouvelle date', 'New date'), to),
-      h('p', { class: 'mute hint' }, tr('Les repas de ce jour gardent leurs restaurants, horaires et commandes.', 'The meals of this day keep their restaurants, times and orders.')), shown(),
       h('button', { class: 'go wide', onclick: async () => {
         if (!to.value || to.value === d) return close();
         if (days.includes(to.value)) return toast(tr('Ce jour existe déjà', 'This day already exists'));
@@ -629,7 +627,7 @@ function daysCard() {
     const first = h('input', { type: 'date', value: days[0], required: true });
     const info = h('p', { class: 'mute hint' });
     const diff = () => Math.round((Date.parse(first.value + 'T12:00:00Z') - Date.parse(days[0] + 'T12:00:00Z')) / 864e5);
-    const upd = () => { const n = first.value ? diff() : 0; info.textContent = !n ? tr('Choisis le nouveau premier jour.', 'Choose the new first day.') : tr(`Tous les jours avancent ou reculent de ${X.count(Math.abs(n), ['jour', 'jours'], [])} (${n > 0 ? 'plus tard' : 'plus tôt'}). Repas, restaurants et commandes suivent.`, `Every day moves ${X.count(Math.abs(n), [], ['day', 'days'])} ${n > 0 ? 'later' : 'earlier'}. Meals, restaurants and orders follow.`); };
+    const upd = () => { const n = first.value ? diff() : 0; info.textContent = !n ? '' : tr(`${n > 0 ? '+' : '−'}${X.count(Math.abs(n), ['jour', 'jours'], [])}`, `${n > 0 ? '+' : '−'}${X.count(Math.abs(n), [], ['day', 'days'])}`); };
     first.oninput = upd; upd();
     return [h('label', {}, tr('Nouveau premier jour', 'New first day'), first), info, shown(),
       h('button', { class: 'go wide', onclick: async () => {
@@ -654,7 +652,6 @@ function daysCard() {
     days.map((d) => h('div', { class: 'item' }, h('button', { type: 'button', class: 'nm daybtn', title: tr('Changer la date', 'Change the date'), onclick: () => moveDay(d) }, X.dayName(d), svg(I.edit)),
       ['midi', 'soir'].map((slot) => h('button', { class: 'slotbtn', 'aria-pressed': String(has(d, slot)), 'aria-label': tr(`${cap(slot)} du ${full(d)}`, `${full(d)}, ${X.slotName(slot)}`), onclick: () => toggle(d, slot) }, cap(X.slotName(slot)))))),
     h('form', { class: 'addrow', onsubmit: add }, date, pb('midi'), pb('soir'), h('button', { class: 'go', 'aria-label': tr('Ajouter ce jour', 'Add this day') }, svg(I.plus))),
-    h('p', { class: 'mute hint' }, tr('Touche un jour pour changer sa date.', 'Tap a day to change its date.')),
     days.length > 1 && h('button', { type: 'button', class: 'wide dashed', onclick: shiftAll }, tr('Décaler tout le projet…', 'Shift the whole project…')));
 }
 // Rôle du contact : choisi dans la liste (traduit sur les pages en anglais) ou écrit à la main avec « Autre ».
@@ -662,7 +659,7 @@ function rolePick(c) {
   const cur = X.roleEntry(c)?.[0] || (c.role ? 'autre' : '');
   const other = h('input', { value: cur === 'autre' ? c.role : '', placeholder: tr('Intitulé du rôle', 'Role title'), hidden: cur !== 'autre', 'aria-label': tr('Autre rôle', 'Other role') });
   const sel = h('select', { onchange: () => { other.hidden = sel.value !== 'autre'; if (!other.hidden) other.focus(); } },
-    h('option', { value: '' }, tr('Aucun (rien entre parenthèses)', 'None (nothing in brackets)')), X.ROLES.map(([id, fr, en]) => h('option', { value: id, selected: id === cur }, tr(fr, en))), h('option', { value: 'autre', selected: cur === 'autre' }, tr('Autre…', 'Other…')));
+    h('option', { value: '' }, tr('Aucun', 'None')), X.ROLES.map(([id, fr, en]) => h('option', { value: id, selected: id === cur }, tr(fr, en))), h('option', { value: 'autre', selected: cur === 'autre' }, tr('Autre…', 'Other…')));
   return { el: h('label', {}, tr('Rôle', 'Role'), sel, other),
     read: () => (sel.value === 'autre' ? { roleId: '', role: other.value.trim() } : { roleId: sel.value, role: X.ROLES.find((r) => r[0] === sel.value)?.[1] || '' }) };
 }
@@ -679,8 +676,7 @@ function viewSettings() {
   } },
   productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Projet', 'Project')), h('label', {}, tr('Type de projet', 'Project type'), (f.kind = kindSelect(S.event.kind || 'evenement'))), field('name', tr("Nom du projet", 'Project name'), S.event.name), field('dates', tr('Dates affichées', 'Displayed dates'), S.event.dates),
     field('place', tr('Lieu', 'Venue'), S.event.place), field('address', tr('Adresse du lieu (livraisons)', 'Venue address (deliveries)'), S.event.address),
-    h('label', {}, tr('Langue du projet', 'Project language'), (f.elang = h('select', {}, LANGS.map(([l, flag, n]) => h('option', { value: l, selected: l === (S.event.lang || 'fr') }, flag + ' ' + n))))),
-    h('p', { class: 'mute hint' }, tr('Proposée en premier aux chefs d’équipe, et utilisée pour les annonces de repas. Les messages aux restaurants restent en français.', 'Offered first to team leads, and used for meal announcements. Messages to restaurants stay in French.'))),
+    h('label', {}, tr('Langue du projet', 'Project language'), (f.elang = h('select', {}, LANGS.map(([l, flag, n]) => h('option', { value: l, selected: l === (S.event.lang || 'fr') }, flag + ' ' + n)))))),
   h('div', { class: 'card' }, h('h3', {}, tr('Contact pour les équipes', 'Contact for the teams')), h('p', { class: 'mute' }, tr('La personne qui organise les repas sur ce projet : toi, ou le régisseur que tu missionnes. Son nom figure aussi dans les mentions légales.', 'The person organising the meals for this project: you, or the manager you appoint. Their name also appears in the legal notice.')),
     h('div', { class: 'two' }, field('cfirst', tr('Prénom', 'First name'), S.contact.first || ''), field('clast', tr('Nom', 'Last name'), S.contact.last || '')),
     h('div', { class: 'two' }, field('cnick', tr('Surnom (facultatif)', 'Nickname (optional)'), S.contact.nick || '', { placeholder: 'Joe' }), (f.role = rolePick(S.contact)).el), field('phone', tr('Téléphone', 'Phone'), S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
@@ -884,14 +880,12 @@ function newEvent(from = '') {
     drawLangs();
     const base = h('select', {}, h('option', { value: '' }, tr('Rien : partir de zéro', 'Nothing: start from scratch')),
       events.map((e) => h('option', { value: e.id, selected: e.id === from }, [e.name || tr('Sans nom', 'Untitled'), evDates(e)].filter(Boolean).join(' · '))));
-    return [h('label', {}, tr('C’est quoi ?', 'What is it?'), kind), h('label', {}, tr('Nom du projet', 'Project name'), name),
+    return [h('label', {}, tr('Type de projet', 'Project type'), kind), h('label', {}, tr('Nom du projet', 'Project name'), name),
       h('div', { class: 'lab' }, tr('Langue du projet', 'Project language')), langs,
-      h('p', { class: 'mute hint' }, tr('Proposée en premier aux chefs d’équipe, et utilisée pour les annonces de repas.', 'Offered first to team leads, and used for meal announcements.')),
       h('div', { class: 'two' }, h('label', {}, tr('Premier jour', 'First day'), d1), h('label', {}, tr('Dernier jour', 'Last day'), d2)),
       h('div', { class: 'lab' }, tr('Repas de chaque jour', 'Meals each day')), h('div', { class: 'kind' }, pb('midi'), pb('soir')),
       h('label', {}, tr('Dates affichées (facultatif)', 'Displayed dates (optional)'), dates),
       h('label', {}, tr('Reprendre d’un autre projet', 'Copy from another project'), base),
-      h('p', { class: 'mute hint' }, tr('Reprend la production, le logo, le contact, les équipes (avec de nouveaux liens) et les restaurants avec leurs cartes. Les commandes ne sont pas reprises.', 'Copies the production, logo, contact, teams (with new links) and restaurants with their menus. Orders are not copied.')),
       h('button', { class: 'go wide', onclick: async (e) => {
         const first = d1.value, last = d2.value || d1.value, slots = ['midi', 'soir'].filter((s) => pick[s]);
         if (!kind.value) return toast(tr('Choisis le type de projet', 'Choose the project type'));
@@ -964,8 +958,7 @@ function renderHome() {
     !events.length && empty(tr('Aucun projet', 'No projects'), tr('Crée ton premier projet pour commencer.', 'Create your first project to get started.')),
     events.length > 0 && !shown.length && empty(tr('Aucun projet pour ce filtre', 'No projects for this filter')),
     now.length > 0 && [h('h3', { class: 'sect' }, tr('En cours et à venir', 'Ongoing and upcoming')), h('div', { class: 'card list' }, now.map(evRow))],
-    past.length > 0 && [h('h3', { class: 'sect' }, tr('Passés', 'Past')), h('div', { class: 'card list' }, past.map(evRow)),
-      h('p', { class: 'mute hint' }, tr('Un projet passé reste consultable : suivi, commandes, exports et bilan.', 'A past project stays available: tracking, orders, exports and report.'))]];
+    past.length > 0 && [h('h3', { class: 'sect' }, tr('Passés', 'Past')), h('div', { class: 'card list' }, past.map(evRow))]];
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, page)].flat(Infinity).filter(Boolean));
   document.body.classList.remove('dirty', 'ro'); document.body.classList.add('app', 'home');
   document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');
@@ -1058,8 +1051,8 @@ function render() {
   if (!setupDone()) { tab = 'reglages'; restId = null; }
   const view = { repas: viewMeals, resto: viewRest, equipes: viewTeams, exports: viewExports, reglages: viewSettings }[tab]();
   // Projet clôturé : consultation seule (le serveur refuse aussi toute modification).
-  const ro = !!S.closed && h('div', { class: 'warn rowarn' }, tr('Projet clôturé : consultation seule. Pour le modifier, rouvre-le dans Réglages.', 'Project closed: view only. To edit it, reopen it in Settings.'));
-  const setup = !setupDone() && h('div', { class: 'warn rowarn' }, tr('Avant de continuer : indique la production et le contact de l’organisateur, puis enregistre. Ils apparaissent sur les pages des équipes et dans les mentions légales.', 'Before you go on: enter the production and the organiser’s contact, then save. They appear on the team pages and in the legal notice.'));
+  const ro = !!S.closed && h('div', { class: 'warn rowarn' }, tr('Projet clôturé : consultation seule', 'Project closed: view only'));
+  const setup = !setupDone() && h('div', { class: 'warn rowarn' }, tr('Indique la production et le contact pour continuer', 'Enter the production and the contact to continue'));
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, ro, setup, view), nav()].flat(Infinity).filter(Boolean));
   dirty = false;
   document.body.classList.remove('dirty', 'home');
