@@ -893,24 +893,27 @@ function evRow(e) {
       h('span', { class: 'chipsline' }, h('i', { class: c }, t), h('i', {}, X.count(e.teams, ['équipe', 'équipes'], ['team', 'teams'])), h('i', {}, X.count(e.orders, ['commande', 'commandes'], ['order', 'orders'])), e.lang === 'en' && h('i', {}, '🇬🇧'))),
     ibtn(I.more, tr('Autres actions pour ', 'More actions for ') + e.name, () => eventMenu(e)));
 }
-// Filtres de l'accueil : année (du premier jour) et production. Vides = tout.
-const homeFilter = { year: '', prod: '' };
+// Filtres de l'accueil : année (du premier jour), production, famille de type. Vides = tout.
+const homeFilter = { year: '', prod: '', type: '' };
 const evYear = (e) => (e.first || '').slice(0, 4);
 const evProd = (e) => e.prod || 'Arkane Média';
 function filterBar() {
   const years = [...new Set(events.map(evYear).filter(Boolean))].sort().reverse(), prods = [...new Set(events.map(evProd))].sort((a, b) => a.localeCompare(b));
-  if (years.length < 2 && prods.length < 2) return null;
+  const fams = X.FAMILIES.filter(([f]) => events.some((e) => X.familyOf(e) === f));
+  if (years.length < 2 && prods.length < 2 && fams.length < 2) return null;
   const chip = (key, v, label) => h('button', { class: 'chip', 'aria-pressed': String(homeFilter[key] === v), onclick: () => { homeFilter[key] = homeFilter[key] === v ? '' : v; renderHome(); } }, label);
   return h('div', { class: 'filters' },
     years.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': tr('Année', 'Year') }, chip('year', '', tr('Toutes les années', 'All years')), years.map((y) => chip('year', y, y))),
-    prods.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Production' }, chip('prod', '', tr('Toutes les productions', 'All productions')), prods.map((p) => chip('prod', p, p))));
+    prods.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Production' }, chip('prod', '', tr('Toutes les productions', 'All productions')), prods.map((p) => chip('prod', p, p))),
+    fams.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': tr('Type', 'Type') }, chip('type', '', tr('Tous les types', 'All types')), fams.map(([f, fr, en]) => chip('type', f, tr(fr, en)))));
 }
 function renderHome() {
   setBrand({ color: CREWBASE });
   const t = todayStr(), done = (e) => !!e.closed || (e.last && e.last < t);
   if (homeFilter.year && !events.some((e) => evYear(e) === homeFilter.year)) homeFilter.year = '';
   if (homeFilter.prod && !events.some((e) => evProd(e) === homeFilter.prod)) homeFilter.prod = '';
-  const shown = events.filter((e) => (!homeFilter.year || evYear(e) === homeFilter.year) && (!homeFilter.prod || evProd(e) === homeFilter.prod));
+  if (homeFilter.type && !events.some((e) => X.familyOf(e) === homeFilter.type)) homeFilter.type = '';
+  const shown = events.filter((e) => (!homeFilter.year || evYear(e) === homeFilter.year) && (!homeFilter.prod || evProd(e) === homeFilter.prod) && (!homeFilter.type || X.familyOf(e) === homeFilter.type));
   const now = shown.filter((e) => !done(e)), past = shown.filter(done);
   const page = [h('div', { class: 'lockrow title' }, h('h1', {}, tr('Projets', 'Projects')), h('button', { class: 'go small', onclick: () => newEvent() }, svg(I.plus), tr('Nouveau', 'New'))),
     filterBar(),

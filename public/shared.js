@@ -29,11 +29,14 @@ export const KINDS = [
   ['clip', 'Clip', 'Music video', 'tournage', 'shoot', 'ce'],
   ['doc', 'Documentaire', 'Documentary', 'tournage', 'shoot', 'ce'],
   ['evenement', 'Congrès / événement', 'Conference / event', 'événement', 'event', 'cet'],
-  ['captation', 'Captation', 'Live recording', 'captation', 'recording', 'cette'],
+  ['captation', 'Concert / captation', 'Concert / live recording', 'captation', 'recording', 'cette'],
   ['autre', 'Autre', 'Other', 'projet', 'project', 'ce'],
 ];
 // Projets d'avant les types : c'étaient des événements (congrès).
 export const kindOf = (e) => KINDS.find((k) => k[0] === e?.kind) || KINDS.find((k) => k[0] === 'evenement');
+// Familles de types, pour filtrer la liste des projets : tous les films sont des tournages.
+export const FAMILIES = [['tournage', 'Tournages', 'Shoots'], ['captation', 'Concerts et captations', 'Concerts & recordings'], ['événement', 'Événements', 'Events'], ['projet', 'Autres', 'Other']];
+export const familyOf = (e) => kindOf(e)[3];
 export const kindName = (e) => { const k = kindOf(e); return L === 'en' ? k[2] : k[1]; };
 export const noun = (e) => { const k = kindOf(e); return L === 'en' ? k[4] : k[3]; };
 export const thisNoun = (e) => { const k = kindOf(e); return L === 'en' ? 'this ' + k[4] : `${k[5]} ${k[3]}`; };
