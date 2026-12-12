@@ -701,12 +701,26 @@ function daysCard() {
 }
 // Rôle du contact : choisi dans la liste (traduit sur les pages en anglais) ou écrit à la main avec « Autre ».
 function rolePick(c) {
-  const cur = X.roleEntry(c)?.[0] || (c.role ? 'autre' : '');
+  // La liste va par paires : masculin puis féminin. Le choix du genre bascule de l'un à l'autre.
+  const pairs = X.ROLES.filter((_, i) => i % 2 === 0).map((m, k) => [m, X.ROLES[2 * k + 1]]);
+  const id0 = X.roleEntry(c)?.[0] || '';
+  let fem = pairs.some(([, f]) => f[0] === id0);
+  const cur = pairs.find((p) => p.some((r) => r[0] === id0))?.[0][0] || (c.role ? 'autre' : '');
   const other = h('input', { value: cur === 'autre' ? c.role : '', placeholder: tr('Intitulé du rôle', 'Role title'), hidden: cur !== 'autre', 'aria-label': tr('Autre rôle', 'Other role') });
+  const opt = (m, f) => tr((fem ? f : m)[1], m[2]);
   const sel = h('select', { onchange: () => { other.hidden = sel.value !== 'autre'; if (!other.hidden) other.focus(); } },
-    h('option', { value: '' }, tr('Aucun', 'None')), X.ROLES.map(([id, fr, en]) => h('option', { value: id, selected: id === cur }, tr(fr, en))), h('option', { value: 'autre', selected: cur === 'autre' }, tr('Autre…', 'Other…')));
-  return { el: h('label', {}, tr('Rôle', 'Role'), sel, other),
-    read: () => (sel.value === 'autre' ? { roleId: '', role: other.value.trim() } : { roleId: sel.value, role: X.ROLES.find((r) => r[0] === sel.value)?.[1] || '' }) };
+    h('option', { value: '' }, tr('Aucun', 'None')), pairs.map(([m, f]) => h('option', { value: m[0], selected: m[0] === cur }, opt(m, f))), h('option', { value: 'autre', selected: cur === 'autre' }, tr('Autre…', 'Other…')));
+  const gbtn = (v, sign, name) => h('button', { type: 'button', 'aria-pressed': String(fem === v), 'aria-label': name, title: name, onclick: (e) => {
+    e.preventDefault(); if (fem === v) return; fem = v;
+    gender.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === (fem ? 1 : 0))));
+    pairs.forEach(([m, f], i) => { sel.options[i + 1].textContent = opt(m, f); });
+    markDirty();
+  } }, sign);
+  const gender = h('span', { class: 'seg gender', role: 'group', 'aria-label': tr('Genre', 'Gender') }, gbtn(false, '♂', tr('Masculin', 'Masculine')), gbtn(true, '♀', tr('Féminin', 'Feminine')));
+  return { el: h('div', { class: 'rolef' }, h('div', { class: 'rolehead' }, h('span', {}, tr('Rôle', 'Role')), gender), sel, other),
+    read: () => { if (sel.value === 'autre') return { roleId: '', role: other.value.trim() };
+      const p = pairs.find(([m]) => m[0] === sel.value), r = p ? p[fem ? 1 : 0] : null;
+      return { roleId: r?.[0] || '', role: r?.[1] || '' }; } };
 }
 // Tournage : feuille de service et de route font foi. Le lieu devient la base de la prod, facultative.
 const placeLabel = (kind) => X.familyOf({ kind: kind || 'evenement' }) === 'tournage'
@@ -748,7 +762,8 @@ function viewSettings() {
     h('label', {}, tr('Langue du projet', 'Project language'), (f.elang = h('select', {}, LANGS.map(([l, flag, n]) => h('option', { value: l, selected: l === (S.event.lang || 'fr') }, flag + ' ' + n)))))),
   h('div', { class: 'card' }, h('h3', {}, tr('Contact pour les équipes', 'Contact for the teams')),
     h('div', { class: 'two' }, field('cfirst', tr('Prénom', 'First name'), S.contact.first || ''), field('clast', tr('Nom', 'Last name'), S.contact.last || '')),
-    h('div', { class: 'two' }, field('cnick', tr('Surnom (facultatif)', 'Nickname (optional)'), S.contact.nick || '', { placeholder: 'Joe' }), (f.role = rolePick(S.contact)).el), field('phone', tr('Téléphone', 'Phone'), S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
+    (f.role = rolePick(S.contact)).el,
+    h('div', { class: 'two' }, field('cnick', tr('Surnom (facultatif)', 'Nickname (optional)'), S.contact.nick || '', { placeholder: 'Joe' }), field('phone', tr('Téléphone', 'Phone'), S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' }))),
   h('button', { class: 'go savebar' }, tr('Enregistrer', 'Save')));
   f.kind.addEventListener('change', () => { [f.placeL.textContent, f.addrL.textContent] = placeLabel(f.kind.value); });
   const title = h('h1', {}, tr('Paramètres', 'Settings'));

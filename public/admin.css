@@ -416,3 +416,10 @@ details.svcard[open]>summary{margin-bottom:8px;padding-bottom:12px;border-bottom
 .login form .go{margin-top:14px;min-height:52px;border-radius:14px}
 .login .langseg{margin:28px auto 0}
 .team2 a.ib.send{display:grid;place-items:center;width:44px;height:44px;flex:none}.team2 a.ib.send svg{width:20px;height:20px}
+.rolef{display:grid;gap:4px;margin:12px 0;font-weight:600;font-size:14px}
+.rolef select,.rolef input{font-weight:400;font-size:16px}
+.rolehead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px}
+.seg.gender{display:inline-flex;gap:2px;padding:2px;border-radius:99px;background:var(--surface-2);margin:-6px 0}
+.seg.gender button{min-height:28px;width:34px;padding:0;border:0;border-radius:99px;background:none;color:var(--ink-muted);font-size:16px;line-height:1}
+.seg.gender button[aria-pressed=true]{background:var(--signal);color:var(--on-signal)}
+body.app .seg.gender button{min-height:30px;height:30px;width:36px;padding:0}
