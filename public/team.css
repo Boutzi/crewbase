@@ -160,3 +160,50 @@ body.team .profile .hint{margin:-4px 0 12px;font-size:12.5px;line-height:1.4;col
 body.team .profile .langs{display:flex;gap:8px;margin:0 0 14px}
 body.team .profile .langs button{flex:1;min-height:40px;border-radius:99px;font-size:14.5px;font-weight:600}
 body.team .profile .langs button[aria-pressed=true]{background:var(--fill);color:var(--on);border-color:transparent}
+
+/* Charte Crewbase, thème Jour : surfaces neutres, la couleur signal pour l'action seulement. */
+body.team{--r-card:22px}
+body.team .hello h1{font-size:28px;line-height:32px;font-weight:800;letter-spacing:-.025em}
+body.team .hello span{font-size:14px;font-weight:600}
+body.team h2.kick,body.team .kicker{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}
+body.team h2.kick{margin:26px 4px 8px}
+body.team .card{border-radius:var(--r-card)}
+/* Prochaine commande : carte mise en avant, comme le projet en cours dans la console */
+.hero{gap:8px;padding:16px 18px;border:1px solid color-mix(in oklab,var(--signal) 55%,var(--line));border-radius:26px;color:var(--ink);
+  background:radial-gradient(120% 90% at 0% 0%,color-mix(in oklab,var(--signal) 22%,transparent),transparent 62%),var(--surface);box-shadow:var(--shadow)}
+.hero .pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;border-radius:99px;font-size:12.5px;font-weight:700;background:color-mix(in oklab,var(--ink) 6%,transparent);border:1px solid color-mix(in oklab,var(--ink) 9%,transparent);margin-bottom:4px}
+.hero .pill i{width:7px;height:7px;border-radius:50%;background:var(--signal)}
+.hero .pill.urgent i{background:var(--danger)}
+.hero .hwhen{margin:0 0 2px;font-size:24px;line-height:28px;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.hero .hl{display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:20px;color:var(--ink-muted)}
+.hero .hl svg{width:18px;height:18px;flex:none;color:var(--ink-faint)}
+.hero .hfoot{margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}
+.hero .cd{font-size:14px;font-weight:600;color:var(--ink-muted)}
+.hero .cta{background:var(--signal);color:var(--on-signal);padding:10px 12px 10px 16px}
+.hero.urgent{background:var(--surface);border-color:var(--danger);box-shadow:0 0 0 3px var(--danger-soft)}
+.hero.urgent .cd{color:var(--danger)}.hero.urgent .cta{background:var(--danger);color:#fff}
+/* Fiche du repas : carte neutre, horaires en grand */
+body.team .info{padding:18px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow)}
+body.team .info .kicker{margin:0 0 2px}
+body.team .info h1{margin:0;font-size:26px;line-height:30px;font-weight:800;letter-spacing:-.025em}
+body.team .info .times{gap:24px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+body.team .info .times>div{flex:none;background:none;padding:0;border-radius:0}
+body.team .info .times span{font-size:13px;opacity:1;color:var(--ink-muted)}
+body.team .info .times b{font-size:26px;line-height:30px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+body.team .info .addr{margin:14px -6px 0;padding:8px 6px;background:none;color:var(--ink-muted);font-size:15px;line-height:20px;align-items:flex-start}
+body.team .info .addr svg{color:var(--ink-faint);margin-top:1px}
+body.team .info a.addr span{color:var(--ink)}
+body.team .info .note{margin-top:12px;background:var(--surface-2);color:var(--ink);font-size:14.5px}
+/* Heure limite : discrète tant qu'il reste du temps */
+body.team .deadline.calm{background:var(--surface-2);color:var(--ink-muted);font-weight:600}
+body.team .deadline.calm svg{color:var(--ink-faint)}
+body.team .deadline.calm small{font-weight:500}
+/* Carte du restaurant */
+.dinfo{justify-items:start}
+.stabs [aria-current=true]{background:var(--ink);color:var(--bg)}
+body.team .step .plus{box-shadow:none}
+.cartbar{box-shadow:0 8px 24px color-mix(in oklch,var(--signal) 35%,transparent)}
+.cartbar .cta,.cartbar .bag i{color:var(--on-signal)}
+.people .count{color:var(--signal-ink)}
+@media (prefers-color-scheme:dark){:root{--ink-faint:oklch(.58 .015 265);--line-strong:oklch(.47 .018 265)}}
+body.team .mrow{border-radius:0}

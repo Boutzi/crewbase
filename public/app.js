@@ -30,6 +30,7 @@ const I = {
   check: () => line('M5 12.5l4.5 4.5L19 7'),
   close: () => line('M6 6l12 12M18 6L6 18'),
   user: () => line('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4 21a8 8 0 0 1 16 0'),
+  store: () => line('M4 10v10h16V10 M3 4h18l1 5a3 3 0 0 1-5 1.5 3 3 0 0 1-5 0 3 3 0 0 1-5 0A3 3 0 0 1 2 9l1-5Z M10 20v-5h4v5'),
   pin: () => line('M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z'),
 };
 const W = { plat: [['plat', 'plats'], ['dish', 'dishes']], boisson: [['boisson', 'boissons'], ['drink', 'drinks']], personne: [['personne', 'personnes'], ['person', 'people']] };
@@ -326,11 +327,12 @@ function mealRow(s) {
 function hero(s) {
   const r = rest(s), { redo } = status(s), left = X.minutesLeft(s.m), urgent = left != null && left <= SOON;
   return h('button', { class: 'hero' + (urgent ? ' urgent' : '') + (fresh ? ' enter' : ''), onclick: () => go(s.id) },
-    h('span', { class: 'kicker' }, redo ? tr('À refaire', 'To redo') : tr('À commander', 'To order')),
+    h('span', { class: 'pill ' + (urgent ? 'urgent' : 'soon') }, h('i'), redo ? tr('À refaire', 'To redo') : tr('À commander', 'To order')),
     h('b', { class: 'hwhen' }, X.mealName(s.m)),
-    h('span', { class: 'hwhere' }, [s.both && sitting(s.svc), r.name, s.time && X.span(s.m, s.time)].filter(Boolean).join(' · ')),
+    h('span', { class: 'hl' }, I.store(), h('span', {}, [s.both && sitting(s.svc), r.name].filter(Boolean).join(' · '))),
+    s.time && h('span', { class: 'hl' }, I.clock(), h('span', {}, X.span(s.m, s.time))),
     h('span', { class: 'hfoot' },
-      left != null ? h('span', { class: 'cd' }, I.clock(), left > 0 ? tr(`Avant ${X.hour(s.m.deadline)} · encore ${dur(left)}`, `Before ${X.hour(s.m.deadline)} · ${dur(left)} left`) : tr(`Heure limite dépassée (${X.hour(s.m.deadline)})`, `Deadline passed (${X.hour(s.m.deadline)})`)) : h('span'),
+      left != null ? h('span', { class: 'cd' }, left > 0 ? tr(`Avant ${X.hour(s.m.deadline)} · encore ${dur(left)}`, `Before ${X.hour(s.m.deadline)} · ${dur(left)} left`) : tr(`Heure limite dépassée (${X.hour(s.m.deadline)})`, `Deadline passed (${X.hour(s.m.deadline)})`)) : h('span'),
       h('span', { class: 'cta' }, tr('Commander', 'Order'), I.next())));
 }
 function landing() {
@@ -343,7 +345,7 @@ function landing() {
       !admin && chef && h('button', { class: 'ib', 'aria-label': tr('Ma fiche', 'My details'), onclick: () => { profile = true; render(); scrollTo(0, 0); } }, I.user())),
     !all.length && h('div', { class: 'card empty' }, h('b', {}, tr('Aucun repas pour le moment', 'No meals yet'))),
     todo[0] ? hero(todo[0]) : all.length > past.length && h('div', { class: 'card alldone' }, h('span', { class: 'check' }, I.check()), h('b', {}, tr('Tout est commandé', 'Everything is ordered'))),
-    next.length > 0 && [h('h2', {}, tr('Vos repas', 'Your meals')), h('div', { class: 'card list' }, next.map(mealRow))],
+    next.length > 0 && [h('h2', { class: 'kick' }, tr('Vos repas', 'Your meals')), h('div', { class: 'card list' }, next.map(mealRow))],
     past.length > 0 && h('details', { class: 'pastl' }, h('summary', {}, `${tr('Repas passés', 'Past meals')} (${past.length})`), h('div', { class: 'card list' }, past.map(mealRow))),
   ];
 }
@@ -354,7 +356,7 @@ function deadlineBox(s) {
   const m = s.m, { o, readonly } = status(s), left = X.minutesLeft(m), pending = !o || editing;
   if (readonly || left == null || !pending) return null;
   const who = S.event.prod || tr('l’organisateur', 'the organiser'), at = X.hour(m.deadline);
-  if (left > SOON) return h('div', { class: 'deadline', id: 'dl' }, I.clock(), h('span', {}, `${tr('Avant', 'Before')} ${at}`, left > 0 && h('small', {}, tr(` · encore ${dur(left)}`, ` · ${dur(left)} left`))));
+  if (left > SOON) return h('div', { class: 'deadline calm', id: 'dl' }, I.clock(), h('span', {}, `${tr('Commander avant', 'Order before')} ${at}`, left > 0 && h('small', {}, tr(` · encore ${dur(left)}`, ` · ${dur(left)} left`))));
   const [title, sub] = left > 0
     ? [tr(`Plus que ${left} min !`, `Only ${left} min left!`), tr(`Valide avant ${at} : ${who} va verrouiller le repas.`, `Confirm before ${at}: ${who} will lock the meal.`)]
     : [tr(`Heure limite dépassée (${at})`, `Deadline passed (${at})`), tr(`Valide tout de suite : ${who} peut verrouiller à tout moment.`, `Confirm now: ${who} may lock it at any time.`)];
@@ -366,7 +368,7 @@ function mealView(s) {
   return [
     topbar(home, X.mealName(m), S.team.name),
     h('section', { class: 'card info' },
-      s.both && h('span', { class: 'pill' }, sitting(s.svc)),
+      h('p', { class: 'kicker' }, [s.both && sitting(s.svc), m.mode ? tr('Repas apporté', 'Meal brought') : tr('Au restaurant', 'At the restaurant')].filter(Boolean).join(' · ')),
       h('h1', {}, r.name),
       s.time && h('div', { class: 'times' }, tile(m.mode ? tr('Repas', 'Meal') : tr('Rendez-vous', 'Meet at'), s.time), X.endOf(m, s.time) && tile(tr('Reprise', 'Back to work'), X.endOf(m, s.time))),
       m.mode ? h('p', { class: 'addr' }, I.pin(), tr('Repas apporté : ', 'Meal brought to: ') + S.event.place)
