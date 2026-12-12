@@ -423,3 +423,8 @@ details.svcard[open]>summary{margin-bottom:8px;padding-bottom:12px;border-bottom
 .seg.gender button{min-height:28px;width:34px;padding:0;border:0;border-radius:99px;background:none;color:var(--ink-muted);font-size:16px;line-height:1}
 .seg.gender button[aria-pressed=true]{background:var(--signal);color:var(--on-signal)}
 body.app .seg.gender button{min-height:30px;height:30px;width:36px;padding:0}
+.rolerow{display:flex;gap:8px;align-items:stretch}.rolerow select{flex:1;min-width:0}
+.rolerow .seg.gender{margin:0;padding:3px;border-radius:14px;align-items:stretch}
+body.app .rolerow .seg.gender button{height:auto;min-height:0;width:42px;border-radius:11px;display:grid;place-items:center}
+.seg.gender svg{width:20px;height:20px;display:block}
+body.app .rolerow .seg.gender button{width:36px}.rolerow{gap:6px}.rolerow select{padding-right:28px;background-position:right 8px center}

@@ -700,6 +700,8 @@ function daysCard() {
           'aria-label': `${X.dayName(d)}, ${X.slotName(slot)}`, onclick: () => toggle(d, slot) }, svg(I.check)))))));
 }
 // Rôle du contact : choisi dans la liste (traduit sur les pages en anglais) ou écrit à la main avec « Autre ».
+const MARS = '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="5.5"/><path d="M14 10l6-6M15 4h5v5"/></g>';
+const VENUS = '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="9" r="5.5"/><path d="M12 14.5V22M8.5 18.5h7"/></g>';
 function rolePick(c) {
   // La liste va par paires : masculin puis féminin. Le choix du genre bascule de l'un à l'autre.
   const pairs = X.ROLES.filter((_, i) => i % 2 === 0).map((m, k) => [m, X.ROLES[2 * k + 1]]);
@@ -716,8 +718,8 @@ function rolePick(c) {
     pairs.forEach(([m, f], i) => { sel.options[i + 1].textContent = opt(m, f); });
     markDirty();
   } }, sign);
-  const gender = h('span', { class: 'seg gender', role: 'group', 'aria-label': tr('Genre', 'Gender') }, gbtn(false, '♂', tr('Masculin', 'Masculine')), gbtn(true, '♀', tr('Féminin', 'Feminine')));
-  return { el: h('div', { class: 'rolef' }, h('div', { class: 'rolehead' }, h('span', {}, tr('Rôle', 'Role')), gender), sel, other),
+  const gender = h('span', { class: 'seg gender', role: 'group', 'aria-label': tr('Genre', 'Gender') }, gbtn(false, svg(MARS), tr('Masculin', 'Masculine')), gbtn(true, svg(VENUS), tr('Féminin', 'Feminine')));
+  return { el: h('div', { class: 'rolef' }, h('span', {}, tr('Rôle', 'Role')), h('div', { class: 'rolerow' }, sel, gender), other),
     read: () => { if (sel.value === 'autre') return { roleId: '', role: other.value.trim() };
       const p = pairs.find(([m]) => m[0] === sel.value), r = p ? p[fem ? 1 : 0] : null;
       return { roleId: r?.[0] || '', role: r?.[1] || '' }; } };
