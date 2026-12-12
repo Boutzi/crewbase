@@ -244,3 +244,15 @@ html[data-dir=in]::view-transition-new(root){animation-name:vt-in}html[data-dir=
 body.app.notabs{padding-bottom:env(safe-area-inset-bottom)}body.app.notabs .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 body.app main{width:100%}body.app main,.page,.page>*{min-width:0}
 .top button.ttl{justify-items:start;justify-content:start;align-content:center}
+
+/* Repas par jour : une ligne par jour du projet, une case par repas */
+.mealgrid{display:grid;gap:6px;margin-top:4px}
+.mgrow{display:grid;grid-template-columns:64px repeat(3,1fr);gap:8px;align-items:center}
+.mghead span{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint);text-align:center}
+.mgday{display:flex;align-items:baseline;gap:5px;font-variant-numeric:tabular-nums}.mgday small{font-size:13px;color:var(--ink-muted)}.mgday b{font-size:17px}
+.mgrow.past .mgday{opacity:.45}
+.mgcell{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);display:grid;place-items:center;padding:0;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.mgcell svg{width:20px;height:20px;opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s}
+.mgcell[aria-pressed=true]{background:var(--signal);border-color:var(--signal);color:var(--on-signal)}
+.mgcell[aria-pressed=true] svg{opacity:1;transform:none}
+.mgcell:active{transform:scale(.94)}

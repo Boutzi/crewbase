@@ -72,7 +72,7 @@ export function recapCsv(S) {
 // ---------- Résumé gardé à la clôture, pour comparer d'une édition à l'autre ----------
 export function summary(S) {
   const s = stats(S);
-  return { name: S.event.name || '', prod: S.event.prod || '', dates: S.event.dates || '', year: (S.meals.map((m) => m.date).sort()[0] || '').slice(0, 4),
+  return { name: S.event.name || '', prod: S.event.prod || '', dates: X.spanText(S.event.start, S.event.end), year: (S.meals.map((m) => m.date).sort()[0] || '').slice(0, 4),
     people: s.people, cost: s.cost, avg: Math.round(s.avg), days: s.days.length, meals: s.meals.length, teams: s.teams.length,
     onTime: s.timed ? Math.round((100 * s.onTime) / s.timed) : null };
 }
@@ -113,7 +113,7 @@ ol{background:#fff;border-radius:14px;margin:0;padding:12px 16px 12px 38px}ol li
 .note{font-size:13px;color:#5c6176;margin-top:28px}.print{position:fixed;right:16px;bottom:16px;border:0;border-radius:99px;padding:12px 20px;background:var(--c);color:#fff;font:700 15px system-ui;box-shadow:0 6px 20px #0003;cursor:pointer}
 @media print{body{background:#fff}.print{display:none}.kpi,table,ol{border:1px solid #e3e5ee}h2{break-after:avoid}table,ol,.kpis{break-inside:avoid}}
 </style></head><body><main>
-<header><img src="${logo}" alt=""><div><h1>${tr('Bilan des repas', 'Meals report')}</h1><p>${esc(S.event.name)}${S.event.dates ? ' · ' + esc(S.event.dates) : ''}${S.event.place ? ' · ' + esc(S.event.place) : ''}</p></div></header>
+<header><img src="${logo}" alt=""><div><h1>${tr('Bilan des repas', 'Meals report')}</h1><p>${esc(S.event.name)}${S.event.start ? ' · ' + esc(X.spanText(S.event.start, S.event.end)) : ''}${S.event.place ? ' · ' + esc(S.event.place) : ''}</p></div></header>
 <div class="kpis">
 ${kpi(tr('Coût total', 'Total cost'), eur(s.cost), delta(s.cost, prev?.cost, pl + ': ' + eur(prev?.cost || 0)))}
 ${kpi(tr('Moyenne par personne', 'Average per person'), eur(s.avg), delta(s.avg, prev?.avg, pl + ': ' + eur(prev?.avg || 0))).replace('class="kpi"', 'class="kpi main"')}

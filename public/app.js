@@ -338,7 +338,7 @@ function landing() {
   const todo = all.filter((s) => { const x = st.get(s); return !x.past && !x.readonly && (!x.o || x.redo); });
   const next = all.filter((s) => !st.get(s).past && s !== todo[0]), past = all.filter((s) => st.get(s).past), e = S.event, chef = S.team.chef;
   return [
-    topbar(null, e.name || tr('Repas', 'Meals'), [e.dates, e.place].filter(Boolean).join(' · ')),
+    topbar(null, e.name || tr('Repas', 'Meals'), [X.spanText(e.start, e.end), e.place].filter(Boolean).join(' · ')),
     h('section', { class: 'hello' }, h('div', {}, h('span', { class: chef ? 'teamname2' : '' }, chef ? tr(/^[ée]quipe/i.test(S.team.name) ? S.team.name : 'Équipe ' + S.team.name, S.team.name) : tr('Équipe', 'Team')), h('h1', {}, chef ? `${tr('Bonjour', 'Hello')} ${chef.first}` : S.team.name)),
       !admin && chef && h('button', { class: 'ib', 'aria-label': tr('Ma fiche', 'My details'), onclick: () => { profile = true; render(); scrollTo(0, 0); } }, I.user())),
     !all.length && h('div', { class: 'card empty' }, h('b', {}, tr('Aucun repas pour le moment', 'No meals yet'))),

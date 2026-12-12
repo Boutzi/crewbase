@@ -59,7 +59,15 @@ const COOKIE = '__Host-admin', SESSION_S = 7 * 86400;
 const MAX_TRIES = 5, BLOCK_MS = 5 * 60_000;
 const KEEP_DAYS = 7, DAY = 86_400_000; // données personnelles effacées 7 jours après le dernier repas
 // Fin de conservation : minuit (heure de Paris, à une heure près) après le 7e jour qui suit le dernier repas.
-const purgeAt = (c) => { const last = c.meals.map((m) => m.date).sort().at(-1); return last ? Date.parse(last + 'T00:00:00+01:00') + (KEEP_DAYS + 1) * DAY : null; };
+const SLOTS = ['matin', 'midi', 'soir'];
+const isoDay = (d) => /^\d{4}-\d\d-\d\d$/.test(d || '') && !Number.isNaN(Date.parse(d));
+// Dates du projet : du premier au dernier jour, repas ou pas. Anciens projets : déduites des repas.
+const spanOf = (c) => {
+  if (isoDay(c.event?.start) && isoDay(c.event?.end)) return [c.event.start, c.event.end];
+  const d = (c.meals || []).map((m) => m.date).sort();
+  return [d[0] || '', d.at(-1) || ''];
+};
+const purgeAt = (c) => { const last = spanOf(c)[1]; return last ? Date.parse(last + 'T00:00:00+01:00') + (KEEP_DAYS + 1) * DAY : null; };
 
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const random = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -106,8 +114,8 @@ function migrate(c) {
 // Communs à tous : photos, sessions admin, résumés d'archives.
 const newEvId = () => 'ev' + random(5);
 const LANGS = ['fr', 'en'];
-const lastDay = (c) => c.meals.map((m) => m.date).sort().at(-1) || '';
-const firstDay = (c) => c.meals.map((m) => m.date).sort()[0] || '';
+const lastDay = (c) => spanOf(c)[1];
+const firstDay = (c) => spanOf(c)[0];
 const todayParis = () => new Date().toLocaleDateString('sv', { timeZone: 'Europe/Paris' });
 const blankMeal = (date, slot, teams) => ({ id: `${date}-${slot}`, date, slot, locked: false, teams, assign: {}, services: [cleanSvc()] });
 const CLOSED = 'Projet clôturé : rouvre-le pour le modifier.';
@@ -116,7 +124,11 @@ const kindId = (k) => (KINDS.some((x) => x[0] === k) ? k : '');
 class Ev {
   constructor(store, id) { this.s = store; this.st = store.ctx.storage; this.id = id; this.pre = `ev:${id}:`; }
   key(k) { return this.pre + k; }
-  config() { return this.st.get(this.key('config')); }
+  async config() {
+    const c = await this.st.get(this.key('config'));
+    if (c?.event && !(isoDay(c.event.start) && isoDay(c.event.end))) [c.event.start, c.event.end] = spanOf(c);
+    return c;
+  }
   // Clés du projet commençant par prefix, sans « ev:<id>: » (ex. « order:2027-12-09-midi:equipe »).
   async list(prefix) { return [...(await this.st.list({ prefix: this.key(prefix) }))].map(([k, v]) => [k.slice(this.pre.length), v]); }
   async state() {
@@ -190,8 +202,7 @@ class Ev {
     if (!restore && cur.closed) return fail(CLOSED, 423);
     if (!restore && b.rev !== cur.rev) return fail("L'admin a été modifié ailleurs : la page a été rechargée, refais ta modification.", 409);
     if (![b.services, b.meals, b.restaurants].every(Array.isArray) || !b.event || !b.contact) return fail('Données invalides');
-    if (!b.meals.length) return fail('Garde au moins un jour.');
-    if (b.meals.some((m) => !/^\d{4}-\d\d-\d\d$/.test(m.date) || Number.isNaN(Date.parse(m.date)) || !['midi', 'soir'].includes(m.slot) || m.id !== `${m.date}-${m.slot}`)
+    if (b.meals.some((m) => !isoDay(m.date) || !SLOTS.includes(m.slot) || m.id !== `${m.date}-${m.slot}`)
       || new Set(b.meals.map((m) => m.id)).size !== b.meals.length) return fail('Date invalide ou en double.');
     // Les liens secrets sont gérés ici uniquement : jamais repris de ce qu'envoie la page.
     // Une sauvegarde rechargée garde ses liens, sauf s'ils servent déjà à un autre projet.
@@ -221,7 +232,11 @@ class Ev {
       const lost = o.lines.find((l) => l.item && findItem(was, l.item) && !findItem(now, l.item));
       if (lost) return fail(`« ${label(lost, was)} » a déjà été commandé : masque-le au lieu de le supprimer.`, 409);
     }
-    const event = Object.fromEntries(['prod', 'name', 'dates', 'place', 'address'].map((k) => [k, text(b.event[k], 200)]));
+    const event = Object.fromEntries(['prod', 'name', 'place', 'address'].map((k) => [k, text(b.event[k], 200)]));
+    [event.start, event.end] = spanOf({ event: b.event, meals: b.meals });
+    if (!event.start) return fail('Indique les dates du projet.');
+    if (event.end < event.start || Date.parse(event.end) - Date.parse(event.start) > 366 * DAY) return fail('Dates du projet invalides.');
+    if (b.meals.some((m) => m.date < event.start || m.date > event.end)) return fail('Des repas sont prévus hors des dates du projet.');
     // Marque de la production : logo (image déjà envoyée) et couleur dominante.
     event.logo = /^[0-9a-f-]{36}$/.test(b.event.logo || '') ? b.event.logo : '';
     event.color = /^#[0-9a-f]{6}$/i.test(b.event.color || '') ? b.event.color.toLowerCase() : '';
@@ -249,6 +264,7 @@ class Ev {
       const n = Math.trunc(Number(b.by));
       if (!n || Math.abs(n) > 3650) return fail('Décalage invalide.');
       map = (d) => plus(d, n);
+      if (isoDay(c.event?.start) && isoDay(c.event?.end)) { c.event.start = plus(c.event.start, n); c.event.end = plus(c.event.end, n); }
     } else {
       if (!iso(b.from) || !iso(b.to)) return fail('Date invalide ou en double.');
       if (!c.meals.some((m) => m.date === b.from)) return fail('Ce jour n’existe plus.', 409);
@@ -403,7 +419,7 @@ export class Store extends DurableObject {
       const ev = new Ev(this, id), c = await ev.config();
       if (!c) continue;
       const orders = (await ev.list('order:')).filter(([, o]) => o.lines?.length).length;
-      out.push({ id, ...Object.fromEntries(['name', 'prod', 'dates', 'place', 'logo', 'logoInv', 'color', 'lang', 'kind'].map((k) => [k, c.event?.[k] ?? ''])),
+      out.push({ id, ...Object.fromEntries(['name', 'prod', 'place', 'logo', 'logoInv', 'color', 'lang', 'kind'].map((k) => [k, c.event?.[k] ?? ''])),
         first: firstDay(c), last: lastDay(c), closed: c.closed || null, teams: c.services.length, meals: c.meals.length, orders });
     }
     const t = todayParis(), done = (e) => !!e.closed || e.last < t;
@@ -413,15 +429,15 @@ export class Store extends DurableObject {
   async createEvent(b) {
     const name = text(b?.name, 200), lang = LANGS.includes(b?.lang) ? b.lang : 'fr';
     const days = [...new Set(Array.isArray(b?.days) ? b.days : [])].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d))).sort().slice(0, 60);
-    const slots = ['midi', 'soir'].filter((s) => (Array.isArray(b?.slots) ? b.slots : []).includes(s));
+    const slots = SLOTS.filter((s) => (Array.isArray(b?.slots) ? b.slots : []).includes(s));
     if (!name) return fail('Indique le nom du projet.');
-    if (!days.length || !slots.length) return fail('Choisis au moins un jour et un repas.');
+    if (!days.length) return fail('Indique les dates du projet.');
     const base = b.from ? await (await this.ev(b.from))?.config() : null;
     const services = (base?.services || []).map((s) => ({ id: s.id, name: s.name, token: newToken() }));
     // Restaurants repris tels quels, sauf les ruptures du moment.
     const restaurants = structuredClone(base?.restaurants || []);
     for (const r of restaurants) { for (const s of r.sections || []) for (const i of s.items || []) i.out = false; for (const g of r.groups || []) for (const ch of g.choices || []) ch.out = false; }
-    const event = { prod: base?.event?.prod || '', name, dates: text(b.dates, 200), place: base?.event?.place || '', address: base?.event?.address || '',
+    const event = { prod: base?.event?.prod || '', name, start: days[0], end: days.at(-1), place: base?.event?.place || '', address: base?.event?.address || '',
       logo: base?.event?.logo || '', color: base?.event?.color || '', logoInv: !!base?.event?.logoInv, lang, kind: kindId(b.kind) || base?.event?.kind || '' };
     const teams = services.map((s) => s.id);
     const c = { v: 5, rev: 1, services, restaurants, event, contact: cleanContact(base?.contact), meals: days.flatMap((d) => slots.map((s) => blankMeal(d, s, teams))) };
@@ -576,7 +592,7 @@ export class Store extends DurableObject {
     if (r === 'POST /move') { const b = await req.json(); return ev.move(b, b.rev); }
     if (r === 'POST /reopen') {
       const c = await ev.config();
-      if (purgeAt(c) <= Date.now()) return fail('Ajoute d’abord des jours de repas à venir : sinon les données seraient effacées aussitôt.', 409);
+      if (purgeAt(c) <= Date.now()) return fail('Repousse d’abord la fin du projet : sinon les données seraient effacées aussitôt.', 409);
       delete c.closed; c.rev++;
       await this.ctx.storage.put(ev.key('config'), c); await this.schedule();
       return json(await ev.state());

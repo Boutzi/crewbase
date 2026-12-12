@@ -48,7 +48,13 @@ const K = {
 export const factor = (cat, cond = {}) => Object.entries(K[cat] || {}).reduce((f, [k, t]) => f * (t[cond[k]] ?? 1), 1);
 
 // Jours du projet : ceux qui ont au moins un repas.
-export const regieDays = (c) => [...new Set((c.meals || []).map((m) => m.date))].sort();
+export const regieDays = (c) => {
+  let s = c.event?.start, e = c.event?.end;
+  if (!s || !e) { const d = (c.meals || []).map((m) => m.date).sort(); [s, e] = [d[0], d.at(-1)]; }
+  const out = [];
+  if (s && e) for (let t = Date.parse(s + 'T12:00:00Z'); t <= Date.parse(e + 'T12:00:00Z') && out.length < 400; t += 864e5) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+};
 // Effectif d'un jour : le total partout, ou le nombre du jour.
 export const paxOf = (r, d) => (r.pax.mode === 'day' ? r.pax.days[d] || 0 : r.pax.total || 0);
 // Quantité d'un produit pour un jour (null = tout le projet), arrondie au conditionnement.

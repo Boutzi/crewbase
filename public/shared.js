@@ -41,7 +41,26 @@ export const kindName = (e) => { const k = kindOf(e); return L === 'en' ? k[2] :
 export const noun = (e) => { const k = kindOf(e); return L === 'en' ? k[4] : k[3]; };
 export const thisNoun = (e) => { const k = kindOf(e); return L === 'en' ? 'this ' + k[4] : `${k[5]} ${k[3]}`; };
 export const roleOf = (c) => { const r = roleEntry(c); return r ? r[L === 'en' ? 2 : 1] : c?.role || ''; };
-export const slotName = (slot) => (L === 'en' ? { midi: 'lunch', soir: 'dinner' }[slot] || slot : slot);
+export const SLOTS = ['matin', 'midi', 'soir'];
+export const slotName = (slot) => (L === 'en' ? { matin: 'breakfast', midi: 'lunch', soir: 'dinner' }[slot] || slot : slot);
+// Jours du projet, du premier au dernier, repas ou pas.
+export const projectDays = (c) => {
+  let s = c.event?.start, e = c.event?.end;
+  if (!s || !e) { const d = (c.meals || []).map((m) => m.date).sort(); [s, e] = [d[0], d.at(-1)]; }
+  const out = [];
+  if (s && e) for (let t = Date.parse(s + 'T12:00:00Z'); t <= Date.parse(e + 'T12:00:00Z') && out.length < 400; t += 864e5) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+};
+// « 10 – 11 décembre 2026 », « 28 avril – 2 mai 2027 », « 30 décembre 2026 – 3 janvier 2027 ».
+export function spanText(first, last) {
+  if (!first) return '';
+  last = last || first;
+  const dm = (x) => dayName(x).replace(/^\S+ /, ''), d = (x) => dm(x) + ' ' + x.slice(0, 4);
+  if (first === last) return d(first);
+  if (first.slice(0, 7) === last.slice(0, 7)) return `${+first.slice(8)} – ${d(last)}`;
+  if (first.slice(0, 4) === last.slice(0, 4)) return `${dm(first)} – ${d(last)}`;
+  return `${d(first)} – ${d(last)}`;
+}
 const weekday = (d) => new Date(d + 'T12:00:00Z').getUTCDay();
 // Heure de Paris -> instant réel, été comme hiver.
 function parisMs(date, time) {
@@ -69,7 +88,7 @@ export const isLate = (m) => !!m.deadline && Date.now() >= parisMs(m.date, m.dea
 // Minutes restantes avant l'heure limite (négatif une fois passée), ou null sans heure limite.
 export const minutesLeft = (m) => (m.deadline ? Math.ceil((parisMs(m.date, m.deadline) - Date.now()) / 60000) : null);
 // time : heure du service concerné (service 1 = heure du repas).
-export const isPast = (m, time = m.time) => Date.now() >= parisMs(m.date, time || (m.slot === 'midi' ? '15:00' : '23:00'));
+export const isPast = (m, time = m.time) => Date.now() >= parisMs(m.date, time || ({ matin: '11:00', midi: '15:00' }[m.slot] || '23:00'));
 
 // Une section peut être réservée à certains jours et à un service (« midi » ou « soir »).
 export const menuOf = (r, m) => (r?.sections || []).filter((s) => s.items.length && (!s.days || s.days.includes(weekday(m.date))) && (!s.slot || s.slot === m.slot));

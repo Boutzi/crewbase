@@ -71,6 +71,7 @@ const I = {
   k_doc: '<path fill="currentColor" d="M3 6h12a2 2 0 0 1 2 2v1.6L22 7v10l-5-2.6V16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/>',
   k_evenement: '<path fill="currentColor" d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6V6Zm11 0v2h2V6h-2Zm0 5v2h2v-2h-2Zm0 5v2h2v-2h-2Z"/>',
   k_captation: '<path fill="currentColor" d="M12 2a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 1 1-7 0v-6A3.5 3.5 0 0 1 12 2Zm-7 9.5h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.93V21h3v2H8v-2h3v-2.57a7 7 0 0 1-6-6.93Z"/>',
+  check: '<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/>',
   apps: '<path fill="currentColor" d="M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z"/>',
   edit: '<path fill="currentColor" d="M3 17.2V21h3.8l11-11-3.8-3.8-11 11Zm17.7-10.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8Z"/>',
 };
@@ -331,6 +332,7 @@ function mealSettings(m) {
 }
 
 function viewMeals() {
+  if (!S.meals.length) return [empty(tr('Aucun repas', 'No meals'), null, h('button', { class: 'go', onclick: () => openTool('params') }, tr('Choisir les repas', 'Choose the meals')))];
   const m = M(), vs = Rep.views(S, m);
   if (!sub) sub = vs.length ? 'suivi' : 'reglages';
   const all = vs.length ? Rep.entries(S, m) : [], done = all.filter((e) => e.o).length;
@@ -597,6 +599,7 @@ function openBilan() {
 }
 function viewExports() {
   const days = [...new Set(S.meals.map((m) => m.date))].sort();
+  if (!days.length) return [h('h1', {}, 'Exports'), empty(tr('Aucun repas', 'No meals'))];
   if (!days.includes(day)) day = days.includes(today()) ? today() : days[0];
   const t = Rep.debrief(S, day);
   return [h('h1', {}, 'Exports'),
@@ -610,11 +613,10 @@ function viewExports() {
       h('button', { class: 'wide', onclick: () => download(`repas-detail-plats-${slug()}.csv`, Rep.fullCsv(S)) }, svg(I.export), tr('Détail des plats (CSV)', 'Dish detail (CSV)')))];
 }
 
-// ---------- Onglet Réglages ----------
-// Jours du projet : chaque jour a un midi et/ou un soir. Un créneau retiré emporte ses commandes des exports.
+// ---------- Paramètres ----------
+// Repas de chaque jour du projet : matin, midi, soir. Un jour sans repas reste dans le projet.
 function daysCard() {
-  const days = [...new Set(S.meals.map((m) => m.date))].sort();
-  const full = (d) => `${X.dayName(d)} ${d.slice(0, 4)}`;
+  const days = X.projectDays(S);
   const ready = () => !dirty || (toast(tr("Enregistre d'abord les paramètres", 'Save the settings first')), false);
   const blank = (d, slot) => ({ id: `${d}-${slot}`, date: d, slot, locked: false, teams: S.services.map((s) => s.id), assign: {}, services: [{ restaurantId: '', mode: '', pickup: '', time: '', deadline: '', info: '' }] });
   const has = (d, slot) => S.meals.some((m) => m.id === `${d}-${slot}`);
@@ -622,54 +624,20 @@ function daysCard() {
     if (!ready()) return;
     const id = `${d}-${slot}`;
     if (!has(d, slot)) return change((c) => { c.meals.push(blank(d, slot)); c.meals.sort((x, y) => (x.id < y.id ? -1 : 1)); }, null);
-    if (S.meals.length < 2) return toast(tr('Garde au moins un repas', 'Keep at least one meal'));
     const n = Object.entries(S.orders).filter(([k, o]) => X.parseOrderId(k).mealId === id && o.lines.length).length;
     const m = S.meals.find((x) => x.id === id), set = m.services.some((s) => s.restaurantId);
     const warn = n ? '\n\n⚠️ ' + tr(`${X.count(n, ['commande', 'commandes'], [])} déjà passée${n > 1 ? 's' : ''} : elle${n > 1 ? 's' : ''} ne compter${n > 1 ? 'ont' : 'a'} plus dans les exports.`, `${X.count(n, [], ['order', 'orders'])} already placed: no longer counted in the exports.`) : '';
-    if ((n || set) && !confirm(tr(`Retirer ${full(d).toLowerCase()} ${slot} ?`, `Remove ${full(d)}, ${X.slotName(slot)}?`) + warn)) return;
+    if ((n || set) && !confirm(tr(`Retirer le repas ${X.dayName(d).toLowerCase()} ${slot} ?`, `Remove ${X.dayName(d)}, ${X.slotName(slot)}?`) + warn)) return;
     change((c) => (c.meals = c.meals.filter((x) => x.id !== id)), null);
   };
-  const date = h('input', { type: 'date', required: true, 'aria-label': tr('Jour à ajouter', 'Day to add'), oninput: (e) => e.stopPropagation() });
-  // Changer les dates : un jour, ou tout le projet décalé. Les repas gardent leurs restaurants et leurs commandes.
-  const moveDay = (d) => ready() && dialog(tr('Changer la date', 'Change the date'), (close) => {
-    const to = h('input', { type: 'date', value: d, required: true });
-    return [h('p', {}, X.dayName(d) + ' ' + d.slice(0, 4)), h('label', {}, tr('Nouvelle date', 'New date'), to),
-      h('button', { class: 'go wide', onclick: async () => {
-        if (!to.value || to.value === d) return close();
-        if (days.includes(to.value)) return toast(tr('Ce jour existe déjà', 'This day already exists'));
-        if (await run(() => eapi('move', { method: 'POST', body: { rev: S.rev, from: d, to: to.value } }), tr('Date changée', 'Date changed'))) close();
-      } }, tr('Changer la date', 'Change the date'))];
-  });
-  const shiftAll = () => ready() && dialog(tr('Décaler tout le projet', 'Shift the whole project'), (close) => {
-    const first = h('input', { type: 'date', value: days[0], required: true });
-    const info = h('p', { class: 'mute hint' });
-    const diff = () => Math.round((Date.parse(first.value + 'T12:00:00Z') - Date.parse(days[0] + 'T12:00:00Z')) / 864e5);
-    const upd = () => { const n = first.value ? diff() : 0; info.textContent = !n ? '' : tr(`${n > 0 ? '+' : '−'}${X.count(Math.abs(n), ['jour', 'jours'], [])}`, `${n > 0 ? '+' : '−'}${X.count(Math.abs(n), [], ['day', 'days'])}`); };
-    first.oninput = upd; upd();
-    return [h('label', {}, tr('Nouveau premier jour', 'New first day'), first), info, shown(),
-      h('button', { class: 'go wide', onclick: async () => {
-        const n = first.value ? diff() : 0;
-        if (!n) return close();
-        if (await run(() => eapi('move', { method: 'POST', body: { rev: S.rev, by: n } }), tr('Dates décalées', 'Dates shifted'))) close();
-      } }, tr('Décaler', 'Shift'))];
-  });
-  const pick = { midi: true, soir: false };
-  const pb = (slot) => h('button', { type: 'button', class: 'slotbtn', 'aria-pressed': String(pick[slot]), onclick: (e) => { pick[slot] = !pick[slot]; e.currentTarget.setAttribute('aria-pressed', String(pick[slot])); } }, cap(X.slotName(slot)));
-  const add = (e) => {
-    e.preventDefault();
-    const d = date.value, slots = ['midi', 'soir'].filter((x) => pick[x]);
-    if (!d || !ready()) return;
-    if (!slots.length) return toast(tr('Choisis midi et/ou soir', 'Choose lunch and/or dinner'));
-    if (days.includes(d)) return toast(tr('Ce jour existe déjà', 'This day already exists'));
-    date.blur();
-    change((c) => { c.meals.push(...slots.map((slot) => blank(d, slot))); c.meals.sort((x, y) => (x.id < y.id ? -1 : 1)); }, tr('Jour ajouté', 'Day added'));
-  };
-  return h('details', { class: 'card fold', open: openSecs.has('days'), ontoggle: (e) => (e.target.open ? openSecs.add('days') : openSecs.delete('days')) },
-    h('summary', {}, h('div', { class: 'sum' }, h('b', {}, tr('Jours', 'Days')), h('span', {}, `${X.count(days.length, ['jour', 'jours'], ['day', 'days'])} · ${X.count(S.meals.length, ['repas', 'repas'], ['meal', 'meals'])}`))),
-    days.map((d) => h('div', { class: 'item' }, h('button', { type: 'button', class: 'nm daybtn', title: tr('Changer la date', 'Change the date'), onclick: () => moveDay(d) }, X.dayName(d), svg(I.edit)),
-      ['midi', 'soir'].map((slot) => h('button', { class: 'slotbtn', 'aria-pressed': String(has(d, slot)), 'aria-label': tr(`${cap(slot)} du ${full(d)}`, `${full(d)}, ${X.slotName(slot)}`), onclick: () => toggle(d, slot) }, cap(X.slotName(slot)))))),
-    h('form', { class: 'addrow', onsubmit: add }, date, pb('midi'), pb('soir'), h('button', { class: 'go', 'aria-label': tr('Ajouter ce jour', 'Add this day') }, svg(I.plus))),
-    days.length > 1 && h('button', { type: 'button', class: 'wide dashed', onclick: shiftAll }, tr('Décaler tout le projet…', 'Shift the whole project…')));
+  const short = (d) => { const [w, n] = X.dayName(d).split(' '); return [w.slice(0, 3) + '.', n]; };
+  return h('div', { class: 'card' }, h('h3', {}, tr('Repas', 'Meals')),
+    h('div', { class: 'mealgrid', role: 'table' },
+      h('div', { class: 'mgrow mghead', role: 'row' }, h('span', { role: 'columnheader' }), X.SLOTS.map((slot) => h('span', { role: 'columnheader' }, cap(X.slotName(slot))))),
+      days.map((d) => h('div', { class: 'mgrow' + (d < todayStr() ? ' past' : ''), role: 'row' },
+        h('span', { class: 'mgday', role: 'rowheader' }, h('small', {}, short(d)[0]), h('b', {}, short(d)[1])),
+        X.SLOTS.map((slot) => h('button', { type: 'button', class: 'mgcell', role: 'cell', 'aria-pressed': String(has(d, slot)),
+          'aria-label': `${X.dayName(d)}, ${X.slotName(slot)}`, onclick: () => toggle(d, slot) }, svg(I.check)))))));
 }
 // Rôle du contact : choisi dans la liste (traduit sur les pages en anglais) ou écrit à la main avec « Autre ».
 function rolePick(c) {
@@ -689,9 +657,29 @@ function viewSettings() {
     if (!X.phoneIntl(f.phone.value)) return toast(tr('Numéro de téléphone illisible', 'Unreadable phone number'));
     document.activeElement?.blur();
     if (f.brand.color && !BRAND_COLOR_PAUSED) remember(f.brand.color);
-    change((c) => { c.event = { prod: f.prod.value.trim(), logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value, lang: f.elang.value, kind: f.kind.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value }; });
+    const start = f.start.value, end = f.end.value;
+    if (!start || !end) return toast(tr('Indique les dates du projet', 'Enter the project dates'));
+    if (end < start) return toast(tr('Le dernier jour est avant le premier', 'The last day is before the first one'));
+    const ev = { prod: f.prod.value.trim(), logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, start, end, place: f.place.value, address: f.address.value, lang: f.elang.value, kind: f.kind.value };
+    const ct = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value };
+    const save = () => change((c) => { c.event = ev; c.contact = ct; c.meals = c.meals.filter((m) => m.date >= start && m.date <= end); });
+    const os = S.event.start, oe = S.event.end, days = (a, z) => Math.round((Date.parse(z + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+    // Mêmes durées, autres dates : tout le projet se décale, repas et commandes compris.
+    const by = os && oe && start !== os && days(start, end) === days(os, oe) && S.meals.length ? days(os, start) : 0;
+    if (by) {
+      if (!confirm(tr(`Décaler les repas et les commandes de ${by > 0 ? '+' : '−'}${X.count(Math.abs(by), ['jour', 'jours'], [])} ?`, `Shift the meals and orders by ${by > 0 ? '+' : '−'}${X.count(Math.abs(by), [], ['day', 'days'])}?`))) return;
+      return run(() => eapi('move', { method: 'POST', body: { rev: S.rev, by } })).then((ok) => ok && save());
+    }
+    const out = S.meals.filter((m) => m.date < start || m.date > end);
+    if (out.length) {
+      const n = Object.entries(S.orders).filter(([k, o]) => out.some((m) => m.id === X.parseOrderId(k).mealId) && o.lines.length).length;
+      if (!confirm(tr(`${X.count(out.length, ['repas sort', 'repas sortent'], [])} des dates : ${out.length > 1 ? 'ils seront retirés' : 'il sera retiré'}.`, `${X.count(out.length, [], ['meal falls', 'meals fall'])} outside the dates and will be removed.`)
+        + (n ? '\n\n⚠️ ' + tr(`${X.count(n, ['commande', 'commandes'], [])} déjà passée${n > 1 ? 's' : ''}.`, `${X.count(n, [], ['order', 'orders'])} already placed.`) : ''))) return;
+    }
+    save();
   } },
-  productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Projet', 'Project')), h('label', {}, tr('Type de projet', 'Project type'), (f.kind = kindSelect(S.event.kind || 'evenement'))), field('name', tr("Nom du projet", 'Project name'), S.event.name), field('dates', tr('Dates affichées', 'Displayed dates'), S.event.dates),
+  productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Projet', 'Project')), h('label', {}, tr('Type de projet', 'Project type'), (f.kind = kindSelect(S.event.kind || 'evenement'))), field('name', tr("Nom du projet", 'Project name'), S.event.name),
+    h('div', { class: 'two' }, field('start', tr('Premier jour', 'First day'), S.event.start || '', { type: 'date', required: true }), field('end', tr('Dernier jour', 'Last day'), S.event.end || '', { type: 'date', required: true })),
     field('place', tr('Lieu', 'Venue'), S.event.place), field('address', tr('Adresse du lieu (livraisons)', 'Venue address (deliveries)'), S.event.address),
     h('label', {}, tr('Langue du projet', 'Project language'), (f.elang = h('select', {}, LANGS.map(([l, flag, n]) => h('option', { value: l, selected: l === (S.event.lang || 'fr') }, flag + ' ' + n)))))),
   h('div', { class: 'card' }, h('h3', {}, tr('Contact pour les équipes', 'Contact for the teams')),
@@ -865,17 +853,7 @@ async function goHome() {
   events = await api('admin/events');
   renderHome(); scrollTo(0, 0);
 }
-// Dates d'un projet : celles écrites dans les réglages, sinon du premier au dernier jour de repas.
-function evDates(e) {
-  if (e.dates) return e.dates;
-  if (!e.first) return '';
-  const d = (x) => X.dayName(x).replace(/^\S+ /, '') + ' ' + x.slice(0, 4);
-  if (e.first === e.last) return d(e.first);
-  if (e.first.slice(0, 4) === e.last.slice(0, 4) && e.first.slice(0, 7) !== e.last.slice(0, 7)) return `${X.dayName(e.first).replace(/^\S+ /, '')} – ${d(e.last)}`;
-  // Même mois : « 12 – 13 avril 2027 » (en anglais : « 12 – 13 April 2027 »).
-  if (e.first.slice(0, 7) === e.last.slice(0, 7)) return `${+e.first.slice(8)} – ${d(e.last)}`;
-  return `${d(e.first)} – ${d(e.last)}`;
-}
+const evDates = (e) => X.spanText(e.first, e.last);
 function evStatus(e) {
   const t = todayStr();
   if (e.closed) return [tr('Clôturé', 'Closed'), 'off'];
@@ -886,10 +864,10 @@ function evStatus(e) {
 function newEvent(from = '') {
   dialog(from ? tr('Dupliquer le projet', 'Duplicate the project') : tr('Nouveau projet', 'New project'), (close) => {
     const src = events.find((e) => e.id === from);
-    const name = h('input', { maxlength: 200, value: src ? src.name : '' }), dates = h('input', { maxlength: 200, placeholder: tr('Ex. 9 & 10 décembre 2027', 'E.g. 9 & 10 December 2027') });
+    const name = h('input', { maxlength: 200, value: src ? src.name : '' });
     const d1 = h('input', { type: 'date', required: true }), d2 = h('input', { type: 'date' });
     d1.onchange = () => { if (!d2.value || d2.value < d1.value) d2.value = d1.value; };
-    const pick = { midi: true, soir: false }, st = { lang: src?.lang || X.getLang() };
+    const pick = { matin: false, midi: true, soir: false }, st = { lang: src?.lang || X.getLang() };
     const kind = kindSelect(src?.kind || '', true);
     const pb = (slot) => h('button', { type: 'button', class: 'slotbtn', 'aria-pressed': String(pick[slot]), onclick: (e) => { pick[slot] = !pick[slot]; e.currentTarget.setAttribute('aria-pressed', String(pick[slot])); } }, cap(X.slotName(slot)));
     const langs = h('div', { class: 'seg', role: 'group', 'aria-label': tr('Langue du projet', 'Project language') });
@@ -900,21 +878,19 @@ function newEvent(from = '') {
     return [h('label', {}, tr('Type de projet', 'Project type'), kind), h('label', {}, tr('Nom du projet', 'Project name'), name),
       h('div', { class: 'lab' }, tr('Langue du projet', 'Project language')), langs,
       h('div', { class: 'two' }, h('label', {}, tr('Premier jour', 'First day'), d1), h('label', {}, tr('Dernier jour', 'Last day'), d2)),
-      h('div', { class: 'lab' }, tr('Repas de chaque jour', 'Meals each day')), h('div', { class: 'kind' }, pb('midi'), pb('soir')),
-      h('label', {}, tr('Dates affichées (facultatif)', 'Displayed dates (optional)'), dates),
+      h('div', { class: 'lab' }, tr('Repas de chaque jour', 'Meals each day')), h('div', { class: 'kind' }, X.SLOTS.map(pb)),
       h('label', {}, tr('Reprendre d’un autre projet', 'Copy from another project'), base),
       h('button', { class: 'go wide', onclick: async (e) => {
-        const first = d1.value, last = d2.value || d1.value, slots = ['midi', 'soir'].filter((s) => pick[s]);
+        const first = d1.value, last = d2.value || d1.value, slots = X.SLOTS.filter((s) => pick[s]);
         if (!kind.value) return toast(tr('Choisis le type de projet', 'Choose the project type'));
         if (!name.value.trim()) return toast(tr('Indique le nom du projet', 'Enter the project name'));
         if (!first) return toast(tr('Choisis le premier jour', 'Choose the first day'));
         if (last < first) return toast(tr('Le dernier jour est avant le premier', 'The last day is before the first one'));
-        if (!slots.length) return toast(tr('Choisis midi et/ou soir', 'Choose lunch and/or dinner'));
         const days = [];
-        for (let t = Date.parse(first + 'T12:00:00Z'); t <= Date.parse(last + 'T12:00:00Z') && days.length < 60; t += 86400000) days.push(new Date(t).toISOString().slice(0, 10));
+        for (let t = Date.parse(first + 'T12:00:00Z'); t <= Date.parse(last + 'T12:00:00Z') && days.length < 367; t += 86400000) days.push(new Date(t).toISOString().slice(0, 10));
         e.currentTarget.disabled = true;
         try {
-          const { id } = await api('admin/events', { method: 'POST', body: { name: name.value.trim(), kind: kind.value, dates: dates.value.trim(), lang: st.lang, days, slots, from: base.value } });
+          const { id } = await api('admin/events', { method: 'POST', body: { name: name.value.trim(), kind: kind.value, lang: st.lang, days, slots, from: base.value } });
           close(); await openEvent(id); openTool('params');
           toast(tr('Projet créé', 'Project created'));
         } catch (x) { toast(x.message); e.currentTarget.disabled = false; }
@@ -1077,6 +1053,7 @@ function dayWord(d) {
 }
 function mealsWidget() {
   const t = todayStr(), next = S.meals.find((m) => m.date >= t);
+  if (!S.meals.length) return [h('p', { class: 'wkick' }, tr('Prochain repas', 'Next meal')), h('p', { class: 'wbig wsmall wwarn' }, tr('À prévoir', 'To plan'))];
   if (!next) return [h('p', { class: 'wkick' }, tr('Terminé', 'Done')), h('p', { class: 'wbig' }, X.count(S.meals.length, ['repas', 'repas'], ['meal', 'meals'])),
     h('p', { class: 'wsub' }, X.count(Object.values(S.orders).filter((o) => o.lines?.length).length, ['commande', 'commandes'], ['order', 'orders']))];
   const vs = Rep.views(S, next), all = vs.length ? Rep.entries(S, next) : [], done = all.filter((e) => e.o).length;
@@ -1103,8 +1080,7 @@ function paramsWidget() {
     h('p', { class: 'wsub' }, S.contact?.first ? `${S.contact.first} ${S.contact.last || ''}`.trim() : tr('Clôturé', 'Closed'))];
 }
 function viewTools() {
-  const days = [...new Set(S.meals.map((m) => m.date))].sort();
-  const dates = evDates({ dates: S.event.dates, first: days[0], last: days.at(-1) });
+  const days = X.projectDays(S), dates = X.spanText(days[0], days.at(-1));
   const [st, cls] = projStatus(days), ok = setupDone();
   const body = { repas: mealsWidget, regie: regieWidget, params: paramsWidget };
   return [h('section', { class: 'hero' },
