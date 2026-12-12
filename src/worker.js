@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { applyMcdo } from './mcdo.js';
+import { DEFAULT_PRODUCTS, cleanRegie, learn } from '../public/regie-core.js';
 import { applyBertrand } from './bertrand.js';
 import { KINDS, isPast, svcView, svcsOf, assigned, parseOrderId, phoneIntl, ROLES, MAX_SVC, needsRedo, problem, label, findItem, isStale, visibleMenu } from '../public/shared.js';
 
@@ -36,6 +37,7 @@ const EN = {
   'Décalage invalide.': 'Invalid shift.',
   'Ce jour n’existe plus.': 'This day no longer exists.',
   'Ce jour existe déjà.': 'This day already exists.',
+  'Bilan déjà enregistré.': 'Report already saved.',
   'Ce fichier n’est pas une sauvegarde valide.': 'This file is not a valid backup.',
   'Projet clôturé : rouvre-le pour le modifier.': 'Project closed: reopen it to make changes.',
   "Ce projet n'existe plus": 'This project no longer exists',
@@ -120,7 +122,32 @@ class Ev {
   async state() {
     const c = await this.config(), orders = Object.fromEntries((await this.list('order:')).map(([k, v]) => [k.slice(6), v]));
     const archives = [...(await this.st.list({ prefix: 'archive:' })).values()];
-    return { ...c, id: this.id, orders, archives };
+    return { ...c, id: this.id, orders, archives, regie: await this.regie() };
+  }
+  // Table régie du projet ; tant qu'elle n'a pas été enregistrée : le catalogue appris sur les projets précédents.
+  async regie() { return (await this.st.get(this.key('regie'))) || cleanRegie({}, (await this.st.get('regie:catalog')) || DEFAULT_PRODUCTS); }
+  async saveRegie(b) {
+    const c = await this.config(), cur = await this.regie();
+    if (c.closed) return fail(CLOSED, 423);
+    if (b?.rev !== cur.rev) return fail("L'admin a été modifié ailleurs : la page a été rechargée, refais ta modification.", 409);
+    const next = cleanRegie(b, cur.products);
+    delete next.bilan; if (cur.bilan) next.bilan = cur.bilan; // le bilan passe par sa propre route
+    next.rev = cur.rev + 1;
+    await this.st.put(this.key('regie'), next);
+    return json(await this.state());
+  }
+  // Bilan de fin de projet : ajuste les quantités par personne ici, et dans le catalogue des prochains projets.
+  async regieBilan(b) {
+    const cur = await this.regie(), votes = cleanRegie({ bilan: { at: 1, votes: b?.votes } }).bilan?.votes || {};
+    if (b?.rev !== cur.rev) return fail("L'admin a été modifié ailleurs : la page a été rechargée, refais ta modification.", 409);
+    if (cur.bilan) return fail('Bilan déjà enregistré.', 409);
+    for (const p of cur.products) p.per = learn(p.per, votes[p.id] || 0);
+    const catalog = (await this.st.get('regie:catalog')) || DEFAULT_PRODUCTS;
+    const merged = [...cur.products, ...catalog.filter((x) => !cur.products.some((p) => p.id === x.id))];
+    await this.st.put('regie:catalog', merged.map(({ id, name, nameEn, unit, unitEn, per, pack, cat }) => ({ id, name, nameEn, unit, unitEn, per, pack, cat })));
+    cur.bilan = { at: Date.now(), votes }; cur.rev++;
+    await this.st.put(this.key('regie'), cur);
+    return json(await this.state());
   }
   // Ce qu'une équipe a le droit de voir : ses services (restaurant, heure…), ses commandes, rien d'autre.
   async teamState(team) {
@@ -239,6 +266,13 @@ class Ev {
     for (let i = 0, e = Object.entries(put); i < e.length; i += 100) await this.st.put(Object.fromEntries(e.slice(i, i + 100)));
     for (let i = 0; i < del.length; i += 100) await this.st.delete(del.slice(i, i + 100));
     await this.st.put(this.key('config'), c); await this.s.schedule();
+    const rg = await this.st.get(this.key('regie'));
+    if (rg) {
+      const dm = (d) => (/^\d{4}-/.test(d) ? map(d) : d);
+      rg.pax.days = Object.fromEntries(Object.entries(rg.pax.days).map(([d, n]) => [dm(d), n]));
+      rg.checked = Object.fromEntries(Object.entries(rg.checked).map(([k, v]) => { const [d, p] = k.split(':'); return [`${dm(d)}:${p}`, v]; }));
+      rg.rev++; await this.st.put(this.key('regie'), rg);
+    }
     return json(await this.state());
   }
   // ---------- Restauration d'une sauvegarde ----------
@@ -266,6 +300,7 @@ class Ev {
     const known = new Set([...(await st.list({ prefix: 'archive:' })).values()].map((a) => a.closed));
     for (const a of Array.isArray(s.archives) ? s.archives : []) if (a && Number.isFinite(a.closed) && !known.has(a.closed)) await st.put('archive:' + a.closed, a);
     await st.put(this.key('config'), next); await this.reindex(cur?.services || [], next.services); await this.s.schedule();
+    if (s.regie) { const rg = cleanRegie(s.regie); rg.rev = ((await this.st.get(this.key('regie')))?.rev || 0) + 1; await st.put(this.key('regie'), rg); }
     return json(await this.state());
   }
   // ---------- Commandes ----------
@@ -392,6 +427,8 @@ export class Store extends DurableObject {
     const c = { v: 5, rev: 1, services, restaurants, event, contact: cleanContact(base?.contact), meals: days.flatMap((d) => slots.map((s) => blankMeal(d, s, teams))) };
     const id = newEvId(), ev = new Ev(this, id);
     await this.ctx.storage.put(ev.key('config'), c);
+    const brg = b.from && (await this.ctx.storage.get(`ev:${b.from}:regie`));
+    if (brg) await this.ctx.storage.put(ev.key('regie'), cleanRegie({ cond: brg.cond, products: brg.products }));
     await ev.reindex([], services);
     await this.ctx.storage.put('events', [...(await this.ids()), id]);
     await this.schedule();
@@ -534,6 +571,8 @@ export class Store extends DurableObject {
       }
       await ev.purge(); await this.schedule(); return json(await ev.state());
     }
+    if (r === 'PUT /regie') return ev.saveRegie(await req.json());
+    if (r === 'POST /regie/bilan') return ev.regieBilan(await req.json());
     if (r === 'POST /move') { const b = await req.json(); return ev.move(b, b.rev); }
     if (r === 'POST /reopen') {
       const c = await ev.config();

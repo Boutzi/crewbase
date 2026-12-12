@@ -178,3 +178,21 @@ html:not(.dark) .evlogo.inv{filter:none}
 .logobox.none{background:var(--soft,#ffffff14);color:var(--mute);font-size:13px;border:1px dashed var(--line)}
 nav.tabs button[aria-disabled=true]{opacity:.35}
 body.sorting{user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
+/* Bascule Repas / Table régie */
+.top{flex-wrap:wrap;row-gap:6px}.top .toolseg{order:9;flex-basis:100%;margin:0 8px 0 0;padding:3px}.top .toolseg button{min-height:34px}
+/* Table régie */
+.rglist h3,.card.list>h3{margin:4px 0 6px}
+.rgrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rglist h3+.rgrow{border-top:0}
+.rgbox{display:grid;place-items:center;width:26px;height:26px;flex:none;border:2px solid var(--line);border-radius:8px;font-weight:800;font-size:15px}
+.rgrow.done .rgbox{background:var(--go);border-color:var(--go);color:var(--bg)}
+.rgrow.done .rgname{text-decoration:line-through;color:var(--mute)}
+.rgname{flex:1;min-width:0;font-size:16px}
+.rgqty{display:grid;justify-items:end;line-height:1.2}.rgqty b{font-size:17px}.rgqty small{font-size:12.5px;color:var(--mute)}
+.rgdone{margin:-4px 0 8px}
+.rgday input{width:110px;flex:none;text-align:right}
+.rgprod{display:flex;width:100%;min-height:56px;padding:6px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.card.list>h3+.rgprod{border-top:0}
+.rgvote{flex-wrap:wrap}.rgvote .seg{margin:4px 0;flex:1 1 240px}.rgvote .nm{flex:1 1 140px}
+.empty{display:grid;justify-items:center;gap:12px}
+.rgprod .sum{flex:1;justify-items:start;text-align:left}

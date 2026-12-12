@@ -16,9 +16,12 @@ const langSeg = (after) => h('div', { class: 'seg langseg', role: 'group', 'aria
 import * as Rep from './reports.js';
 import * as Bil from './bilan.js';
 import { generate, correction } from './lean-qr.js';
+import { REGIE_TABS, regieView, setRegieCtx } from './regie.js';
 
 const root = document.getElementById('app');
 // tab : onglet du bas. sub : sous-onglet d'un repas (suivi, commande, reglages). restSub : carte ou infos d'un restaurant.
+// Outil affiché dans le projet : repas (catering) ou table régie, chacun avec ses onglets.
+let tool = ls.get('adminTool') === 'regie' ? 'regie' : 'repas', rtab = 'courses';
 let S = null, tab = 'repas', sub = null, mealId, restId = null, restSub = 'carte', q = '', openRow = null, day = null, busy = false, dirty = false;
 const openSecs = new Set(); // rubriques de carte dépliées
 const uid = () => 'x' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
@@ -54,6 +57,8 @@ const I = {
   search: '<path fill="currentColor" d="M10.5 3a7.5 7.5 0 0 1 6 12l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/>',
   events: '<path fill="currentColor" d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2ZM5 9v10h14V9H5Zm2 2h4v3H7v-3Z"/>',
   pin: '<path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>',
+  cart: '<path fill="currentColor" d="M3 3h2.6l2.2 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21.6 7H7.1l-.5-2.6A1.8 1.8 0 0 0 4.8 3H3Zm6 15.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z"/>',
+  box: '<path fill="currentColor" d="M12 2 3 6.5v11L12 22l9-4.5v-11L12 2Zm0 2.2 6.3 3.2L12 10.5 5.7 7.4 12 4.2ZM5 9.1l6 3v7.6l-6-3V9.1Zm8 10.6v-7.6l6-3v7.6l-6 3Z"/>',
   edit: '<path fill="currentColor" d="M3 17.2V21h3.8l11-11-3.8-3.8-11 11Zm17.7-10.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8Z"/>',
 };
 
@@ -1014,7 +1019,8 @@ async function importFrom(kind) {
 
 // ---------- Cadre : en-tête, onglets du bas ----------
 // Projet prêt : production et contact de l'organisateur renseignés (ils apparaissent sur les pages des équipes et les mentions légales).
-const setupDone = () => !!(S?.event?.prod?.trim() && S.contact?.first?.trim() && S.contact?.last?.trim() && X.phoneIntl(S.contact?.phone || ''));
+// Un projet clôturé n'a plus de contact (données personnelles effacées) : il reste consultable.
+const setupDone = () => !!S?.closed || !!(S?.event?.prod?.trim() && S.contact?.first?.trim() && S.contact?.last?.trim() && X.phoneIntl(S.contact?.phone || ''));
 const needSetup = () => toast(tr('Indique d’abord la production et le contact de l’organisateur', 'First enter the production and the organiser’s contact'));
 const TABS = () => [['repas', tr('Repas', 'Meals'), I.meal], ['resto', tr('Restos', 'Restaurants'), I.store], ['equipes', tr('Équipes', 'Teams'), I.users], ['exports', 'Exports', I.export], ['reglages', tr('Réglages', 'Settings'), I.gear]];
 // Dans un projet : le titre et le bouton « Projets » ramènent à la liste.
@@ -1027,9 +1033,13 @@ function header(out) {
     inEv ? h('button', { class: 'ttl', title: tr('Tous les projets', 'All projects'), onclick: goHome }, h('b', {}, 'Catering'), h('span', {}, S.event?.name || tr('Sans nom', 'Untitled')))
       : h('div', { class: 'ttl' }, h('b', {}, 'Crewbase'), h('span', {}, 'Catering')),
     out && inEv && ibtn(I.events, tr('Tous les projets', 'All projects'), goHome, 'ghost'),
+    inEv && h('div', { class: 'seg toolseg', role: 'group', 'aria-label': tr('Outil', 'Tool') }, [['repas', tr('Repas', 'Meals')], ['regie', tr('Table régie', 'Craft service')]].map(([id, name]) =>
+      h('button', { type: 'button', 'aria-pressed': String(tool === id), onclick: () => { if (tool === id) return; if (!setupDone()) return needSetup(); if (!leave()) return; tool = id; ls.set('adminTool', id); render(); scrollTo(0, 0); } }, name))),
     out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
 }
-const nav = () => h('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS().map(([id, name, ic]) => h('button', { 'aria-current': tab === id ? 'page' : null,
+const nav = () => tool === 'regie' ? h('nav', { class: 'tabs', 'aria-label': 'Sections' }, REGIE_TABS().map(([id, name, ic]) => h('button', { 'aria-current': rtab === id ? 'page' : null,
+  onclick: () => { if (rtab === id) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; rtab = id; render(); scrollTo(0, 0); } }, h('span', { class: 'ico' }, svg(I[ic])), h('span', {}, name))))
+  : h('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS().map(([id, name, ic]) => h('button', { 'aria-current': tab === id ? 'page' : null,
   'aria-disabled': !setupDone() && id !== 'reglages' ? 'true' : null,
   onclick: () => { if (!setupDone() && id !== 'reglages') return needSetup(); if (tab === id && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = id; restId = null; openRow = null; render(); scrollTo(0, 0); } },
 h('span', { class: 'ico' }, svg(ic)), h('span', {}, name))));
@@ -1048,8 +1058,9 @@ function loginView() {
 function render() {
   if (!S) return events && renderHome();
   setBrand(S.event);
-  if (!setupDone()) { tab = 'reglages'; restId = null; }
-  const view = { repas: viewMeals, resto: viewRest, equipes: viewTeams, exports: viewExports, reglages: viewSettings }[tab]();
+  if (!setupDone()) { tool = 'repas'; tab = 'reglages'; restId = null; }
+  const view = tool === 'regie' ? (rtab === 'reglages' ? viewSettings() : regieView(rtab))
+    : { repas: viewMeals, resto: viewRest, equipes: viewTeams, exports: viewExports, reglages: viewSettings }[tab]();
   // Projet clôturé : consultation seule (le serveur refuse aussi toute modification).
   const ro = !!S.closed && h('div', { class: 'warn rowarn' }, tr('Projet clôturé : consultation seule', 'Project closed: view only'));
   const setup = !setupDone() && h('div', { class: 'warn rowarn' }, tr('Indique la production et le contact pour continuer', 'Enter the production and the contact to continue'));
@@ -1064,7 +1075,7 @@ function render() {
   if (b) c.scrollLeft = b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2;
 }
 async function poll() {
-  if (!S || document.hidden || busy || dirty || !['repas', 'exports'].includes(tab)) return;
+  if (!S || document.hidden || busy || dirty || tool !== 'repas' || !['repas', 'exports'].includes(tab)) return;
   try { const d = await eapi('state'); if (S && !busy && !dirty && !document.querySelector('dialog[open]') && JSON.stringify(d) !== JSON.stringify(S)) { S = d; render(); } }
   catch (e) { if (e.status === 401) loginView(); else if (e.status === 404) goHome(); }
 }
@@ -1078,6 +1089,7 @@ async function start() {
 root.addEventListener('input', markDirty);
 // Nouvelle version en ligne : rechargement dès que rien n'est en cours (saisie, fenêtre ouverte, envoi).
 reloadWhen(() => !dirty && !busy && !document.querySelector('dialog[open]'));
+setRegieCtx({ S: () => S, h, tr, X, svg, I, ICONS, toast, run, eapi, render, dialog, copy, empty, today: todayStr, goTab: (t) => { rtab = t; render(); scrollTo(0, 0); } });
 addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
 footer();
 setInterval(poll, 10000);
