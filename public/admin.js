@@ -1036,7 +1036,7 @@ function viewTools() {
   const days = [...new Set(S.meals.map((m) => m.date))].sort();
   const dates = evDates({ dates: S.event.dates, first: days[0], last: days.at(-1) });
   return [h('div', { class: 'projhead' }, h('h1', {}, S.event.name || tr('Sans nom', 'Untitled')), h('p', { class: 'mute' }, [X.kindName(S.event), dates, S.event.place].filter(Boolean).join(' · '))),
-    h('div', { class: 'apps' }, TOOLS().map(([id, name, ic]) => h('button', { class: 'app app-' + id, 'aria-disabled': id !== 'params' && !setupDone() ? 'true' : null, onclick: () => openTool(id) },
+    h('div', { class: 'apps' }, TOOLS().map(([id, name, ic]) => h('button', { class: 'tile tile-' + id, 'aria-disabled': id !== 'params' && !setupDone() ? 'true' : null, onclick: () => openTool(id) },
       h('span', { class: 'appicon' }, svg(ic)), h('span', { class: 'appname' }, name))))];
 }
 // En-tête : sur la liste, la marque ; dans un projet, le titre ramène un niveau plus haut (outil → outils → projets).
