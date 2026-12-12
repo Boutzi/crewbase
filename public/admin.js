@@ -580,7 +580,7 @@ function teamMenu(s) {
       h('p', { class: 'kicker shk' }, tr("Chef d'équipe", 'Team lead')),
       s.chef ? h('div', { class: 'chefcard' },
         h('span', { class: 'avatar' }, initials(`${s.chef.first} ${s.chef.last}`)),
-        h('div', { class: 'sum' }, h('b', {}, `${s.chef.first} ${s.chef.last}`), h('span', {}, [X.phoneShow ? X.phoneShow(s.chef.phone) : s.chef.phone, s.chef.lang === 'en' ? 'English' : 'Français'].filter(Boolean).join(' · '))),
+        h('div', { class: 'sum' }, h('b', {}, `${s.chef.first} ${s.chef.last}`), h('span', {}, [X.phoneShow ? X.phoneShow(s.chef.phone) : s.chef.phone, s.chef.lang === 'en' ? '🇬🇧 English' : '🇫🇷 Français'].filter(Boolean).join(' · '))),
         tel && h('a', { class: 'btn ib round', href: 'tel:+' + tel, 'aria-label': tr('Appeler', 'Call') }, svg(ICONS.phone)),
         tel && h('a', { class: 'btn ib round wa', href: 'https://wa.me/' + tel, target: '_blank', 'aria-label': 'WhatsApp' }, svg(ICONS.whatsapp)))
         : h('p', { class: 'chefnone' }, tr('Lien pas encore ouvert', 'Link not opened yet')),
@@ -634,7 +634,7 @@ function viewTeams() {
       S.services.length > 1 && h('span', { class: 'grip', title: tr('Glisser pour changer l’ordre', 'Drag to reorder'), 'aria-hidden': 'true', onpointerdown: dragTeam }, svg(I.grip)),
       h('button', { type: 'button', class: 'topen', onclick: () => teamMenu(s) },
         h('span', { class: 'avatar' + (s.chef ? ' on' : '') }, initials(s.name)),
-        h('span', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.first} ${s.chef.last}` : tr('Lien pas encore ouvert', 'Link not opened yet')))),
+        h('span', { class: 'sum' }, h('b', {}, s.name), h('span', { class: 'chefmini' + (s.chef ? '' : ' warntext') }, s.chef ? `${s.chef.lang === 'en' ? '🇬🇧' : '🇫🇷'} ${s.chef.first} ${s.chef.last}` : tr('Lien pas encore ouvert', 'Link not opened yet')))),
       ibtn(I.share, tr('Envoyer le lien de ', 'Send the link of ') + s.name, () => shareTeam(s), 'send')))) : empty(tr('Aucune équipe', 'No teams'))];
 }
 
