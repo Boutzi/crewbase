@@ -1066,7 +1066,7 @@ function renderHome() {
     h('div', { class: 'homelang' }, langSeg(renderHome)),
     h('button', { class: 'link signout', onclick: logout }, tr('Se déconnecter', 'Sign out'))];
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, page)].flat(Infinity).filter(Boolean));
-  document.body.classList.remove('dirty', 'ro'); document.body.classList.add('app', 'home');
+  dirty = false; document.body.classList.remove('dirty', 'ro'); document.body.classList.add('app', 'home');
   document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');
 }
 
@@ -1268,7 +1268,8 @@ async function start() {
   events = await api('admin/events');
   renderHome();
 }
-root.addEventListener('input', markDirty);
+// Seuls les formulaires d'un projet ont des modifications à garder (pas la liste des projets ni ses fenêtres).
+root.addEventListener('input', () => { if (S) markDirty(); });
 // Nouvelle version en ligne : rechargement dès que rien n'est en cours (saisie, fenêtre ouverte, envoi).
 reloadWhen(() => !dirty && !busy && !document.querySelector('dialog[open]'));
 setRegieCtx({ S: () => S, h, tr, X, svg, I, ICONS, toast, run, eapi, render, dialog, copy, empty, today: todayStr, goTab: (t) => { rtab = t; render(); scrollTo(0, 0); } });
