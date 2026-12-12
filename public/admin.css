@@ -360,3 +360,9 @@ details.rsec>summary::after{transform:rotate(45deg)}details.rsec[open]>summary::
 .iprice{flex:none;font-variant-numeric:tabular-nums;font-size:15px;color:var(--ink-muted);min-width:60px;text-align:right}.iprice.none{color:var(--warning)}
 .ritem.isout .iname{color:var(--ink-faint);text-decoration:line-through;text-decoration-color:color-mix(in oklch,var(--ink-faint) 60%,transparent)}
 .ritem.isout .iprice{opacity:.5}
+
+/* En-tête : titre non cliquable, déconnexion discrète en bas de la liste des projets */
+.top div.ttl{align-content:center;min-height:44px}
+.top .ttl span:empty{display:none}
+.top{min-height:61px}
+.signout{display:block;margin:8px auto 0;color:var(--ink-faint);text-decoration:none;font-size:14px;font-weight:500}

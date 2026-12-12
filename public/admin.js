@@ -1002,7 +1002,8 @@ function renderHome() {
     events.length > 0 && !shown.length && empty(tr('Aucun projet pour ce filtre', 'No projects for this filter')),
     now.length > 0 && [h('h3', { class: 'sect' }, tr('En cours et à venir', 'Ongoing and upcoming')), h('div', { class: 'card list' }, now.map(evRow))],
     past.length > 0 && [h('h3', { class: 'sect' }, tr('Passés', 'Past')), h('div', { class: 'card list' }, past.map(evRow))],
-    h('div', { class: 'homelang' }, langSeg(renderHome))];
+    h('div', { class: 'homelang' }, langSeg(renderHome)),
+    h('button', { class: 'link signout', onclick: logout }, tr('Se déconnecter', 'Sign out'))];
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, page)].flat(Infinity).filter(Boolean));
   document.body.classList.remove('dirty', 'ro'); document.body.classList.add('app', 'home');
   document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');
@@ -1146,18 +1147,15 @@ function viewTools() {
       h('div', { class: 'wbody' }, locked ? null : body[id]()));
   }))];
 }
-// En-tête : sur la liste, la marque ; dans un projet, le titre ramène un niveau plus haut (outil → outils → projets).
+// En-tête : le symbole ramène tout en haut (liste des projets), les carrés ramènent aux outils du projet.
+async function logout() { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }
 function header(out) {
-  const logout = out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost');
-  if (!S) return h('header', { class: 'top' }, wordmark(), h('div', { style: 'flex:1' }), logout);
-  const up = tool ? () => openTool('') : goHome;
-  const toolName = TOOLS().find((t) => t[0] === tool)?.[1];
-  // Production pas encore indiquée : la marque de l'application à la place d'un logo.
-  return h('header', { class: 'top' }, h('button', { class: 'logo markbtn', 'aria-label': 'Crewbase', onclick: () => { if (!tool || tool === 'params' || (tool === 'repas' && tab === 'repas' && !restId) || (tool === 'regie' && rtab === 'courses')) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; rtab = 'courses'; restId = null; openRow = null; render(); scrollTo(0, 0); } }, mark()),
-    h('button', { class: 'ttl', title: tool ? tr('Outils du projet', 'Project tools') : tr('Tous les projets', 'All projects'), onclick: up },
-      h('b', {}, tool ? toolName : S.event?.prod?.trim() || tr('Projets', 'Projects')), h('span', {}, tool ? S.event?.name || tr('Sans nom', 'Untitled') : tr('Changer de projet', 'Switch project'))),
-    out && (tool ? ibtn(I.apps, tr('Outils du projet', 'Project tools'), up, 'ghost') : ibtn(I.events, tr('Tous les projets', 'All projects'), goHome, 'ghost')),
-    logout);
+  if (!S) return h('header', { class: 'top' }, wordmark());
+  const toolName = TOOLS().find((t) => t[0] === tool)?.[1], name = S.event?.name || tr('Sans nom', 'Untitled');
+  return h('header', { class: 'top' },
+    h('button', { class: 'logo markbtn', 'aria-label': tr('Tous les projets', 'All projects'), title: tr('Tous les projets', 'All projects'), onclick: goHome }, mark()),
+    h('div', { class: 'ttl' }, h('b', {}, tool ? toolName : name), h('span', {}, tool ? name : S.event?.prod?.trim() || '')),
+    out && tool && ibtn(I.apps, tr('Outils du projet', 'Project tools'), () => openTool(''), 'ghost'));
 }
 const navBar = (items, cur, pick) => h('nav', { class: 'tabs', 'aria-label': 'Sections' }, items.map(([id, name, ic]) => h('button', { 'aria-current': cur === id ? 'page' : null, onclick: () => pick(id) },
   h('span', { class: 'ico' }, svg(ic)), h('span', {}, name))));
