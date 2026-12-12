@@ -74,8 +74,8 @@ export function svg(inner) {
 }
 // ---------- Marque de la production : logo et couleur dominante (réglages > Production) ----------
 export const ARKANE = '#0c1cd4';
-// Couleur de l'application (Crewbase, nom provisoire) : accueil, connexion, production sans couleur choisie.
-export const CREWBASE = '#5b4fd6';
+// Couleur par défaut (Crewbase, nom provisoire) : accueil, connexion, production sans couleur choisie.
+export const CREWBASE = '#45de9c';
 export const isArkane = (p) => /^arkane/i.test((p || '').trim());
 const DEF_LOGO = '/logo_arkane_media.webp';
 let brand = { logo: DEF_LOGO, alt: 'Arkane Media', color: ARKANE, inv: true };

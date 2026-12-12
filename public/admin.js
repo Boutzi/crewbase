@@ -717,6 +717,9 @@ async function logoColors(src) {
     return colors;
   } catch { return []; }
 }
+// Les 5 dernières couleurs choisies sur cet appareil, la plus récente d'abord.
+const recentColors = () => (Array.isArray(ls.get('recentColors')) ? ls.get('recentColors') : []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 5);
+const remember = (c) => ls.set('recentColors', [c.toLowerCase(), ...recentColors().filter((x) => x.toLowerCase() !== c.toLowerCase())].slice(0, 5));
 function productionCard(f, field) {
   const st = (f.brand = { logo: S.event.logo || '', logoInv: !!S.event.logoInv, color: S.event.color || (isArkane(S.event.prod) ? ARKANE : CREWBASE) });
   const box = h('div', { class: 'card prodcard' });
@@ -726,12 +729,12 @@ function productionCard(f, field) {
     const arkane = isArkane(f.prod ? f.prod.value : S.event.prod);
     const src = st.logo ? '/api/photo/' + st.logo : arkane ? '/logo_arkane_media.webp' : '';
     if (found === null) { found = []; if (src) logoColors(src).then((x) => { found = x; draw(); }); }
-    const pick = (c) => { st.color = c; markDirty(); draw(); };
+    const pick = (c) => { st.color = c; remember(c); markDirty(); draw(); };
     // Pendant qu'on glisse dans le sélecteur : aperçu seulement, sans redessiner (le sélecteur du téléphone resterait sinon fermé).
     const live = (c) => { st.color = c; markDirty(); const p = box.querySelector('.bprev'); if (p) p.style.cssText = Object.entries(brandVars(c, false)).map(([k, v]) => `${k}:${v}`).join(';'); };
-    // Pastilles : couleurs du logo, bleu Arkane, couleur actuelle ; sans doublon à l'œil nu.
     const near = (a, b) => { const x = rgb(a), y = rgb(b); return x.reduce((t, v, i) => t + Math.abs(v - y[i]), 0) < 40; };
-    const chips = [...found, arkane ? ARKANE : CREWBASE, st.color].reduce((l, c) => (l.some((x) => near(x, c)) ? l : [...l, c]), []);
+    // Pastilles : couleurs du logo (s'il y en a un), puis les 5 dernières choisies sur cet appareil, et la couleur actuelle.
+    const chips = [...(src ? found : []), ...recentColors(), st.color].reduce((l, c) => (l.some((x) => near(x, c)) ? l : [...l, c]), []);
     const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onchange: async (e) => {
       const file = e.target.files[0]; if (!file) return;
       toast(tr('Envoi du logo…', 'Uploading the logo…'));
