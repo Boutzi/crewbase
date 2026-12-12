@@ -1,4 +1,4 @@
-import { h, toast, api, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, hex, hsl, rgb } from './ui.js';
+import { h, toast, api, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, CREWBASE, isArkane, hex, hsl, rgb } from './ui.js';
 import * as X from './shared.js';
 const tr = X.tr;
 // Langue de la console : réglage personnel, gardé sur l'appareil (par défaut, celle du navigateur).
@@ -6,7 +6,6 @@ function useLang(l) { X.setLang(l); ls.set('adminLang', X.getLang()); document.d
 useLang(ls.get('adminLang') || (/^fr\b/i.test(navigator.language || 'fr') ? 'fr' : 'en'));
 const LANGS = [['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English']];
 // Marque de l'application (accueil, connexion) : neutre, au-dessus des productions. Nom provisoire.
-const CREWBASE = '#5b4fd6';
 const wordmark = (big) => h('div', { class: 'wordmark' + (big ? ' big' : ''), 'aria-label': 'Crewbase' }, h('span', { 'aria-hidden': 'true' }, 'C'), 'Crewbase');
 // Type de projet : liste déroulante (obligatoire à la création).
 function kindSelect(cur, required) {
@@ -668,10 +667,11 @@ function viewSettings() {
   const f = {}, field = (k, text, v, p = {}) => h('label', {}, text, (f[k] = h('input', { value: v, ...p })));
   const form = h('form', { onsubmit: (e) => {
     e.preventDefault();
+    if (!f.prod.value.trim()) return toast(tr('Indique le nom de la production', 'Enter the production name'));
     if (!f.cfirst.value.trim() || !f.clast.value.trim()) return toast(tr('Indique le prénom et le nom du contact', 'Enter the contact’s first and last name'));
     if (!X.phoneIntl(f.phone.value)) return toast(tr('Numéro de téléphone illisible', 'Unreadable phone number'));
     document.activeElement?.blur();
-    change((c) => { c.event = { prod: f.prod.value.trim() || 'Arkane Média', logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value, lang: f.elang.value, kind: f.kind.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value }; });
+    change((c) => { c.event = { prod: f.prod.value.trim(), logo: f.brand.logo, logoInv: f.brand.logoInv, color: f.brand.color, name: f.name.value, dates: f.dates.value, place: f.place.value, address: f.address.value, lang: f.elang.value, kind: f.kind.value }; c.contact = { first: f.cfirst.value, last: f.clast.value, nick: f.cnick.value, ...f.role.read(), phone: f.phone.value }; });
   } },
   productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Projet', 'Project')), h('label', {}, tr('Type de projet', 'Project type'), (f.kind = kindSelect(S.event.kind || 'evenement'))), field('name', tr("Nom du projet", 'Project name'), S.event.name), field('dates', tr('Dates affichées', 'Displayed dates'), S.event.dates),
     field('place', tr('Lieu', 'Venue'), S.event.place), field('address', tr('Adresse du lieu (livraisons)', 'Venue address (deliveries)'), S.event.address),
@@ -683,6 +683,7 @@ function viewSettings() {
   h('button', { class: 'go savebar' }, tr('Enregistrer les réglages', 'Save the settings')));
   const lang = h('div', { class: 'card' }, h('h3', {}, tr('Langue de la console', 'Console language')), langSeg(render),
     h('p', { class: 'mute hint' }, tr('Ce réglage ne concerne que toi, sur cet appareil. Chaque chef d’équipe choisit sa langue ; les messages au restaurant restent en français.', 'This setting only affects you, on this device. Each team lead chooses their own language; messages to restaurants stay in French.')));
+  if (!setupDone()) return [h('h1', {}, tr('Réglages', 'Settings')), form, daysCard(), lang];
   return [h('h1', {}, tr('Réglages', 'Settings')), lang, daysCard(), form, backupCard(), closeCard()];
 }
 // ---------- Production : nom, logo, couleur dominante ----------
@@ -714,16 +715,18 @@ async function logoColors(src) {
   } catch { return []; }
 }
 function productionCard(f, field) {
-  const st = (f.brand = { logo: S.event.logo || '', logoInv: !!S.event.logoInv, color: S.event.color || ARKANE });
+  const st = (f.brand = { logo: S.event.logo || '', logoInv: !!S.event.logoInv, color: S.event.color || (isArkane(S.event.prod) ? ARKANE : CREWBASE) });
   const box = h('div', { class: 'card prodcard' });
   let found = null;
   const draw = () => {
-    const src = st.logo ? '/api/photo/' + st.logo : '/logo_arkane_media.webp';
-    if (found === null) { found = []; logoColors(src).then((x) => { found = x; draw(); }); }
+    // Sans logo envoyé : celui d'Arkane pour Arkane, rien pour une autre production.
+    const arkane = isArkane(f.prod ? f.prod.value : S.event.prod);
+    const src = st.logo ? '/api/photo/' + st.logo : arkane ? '/logo_arkane_media.webp' : '';
+    if (found === null) { found = []; if (src) logoColors(src).then((x) => { found = x; draw(); }); }
     const pick = (c) => { st.color = c; markDirty(); draw(); };
     // Pastilles : couleurs du logo, bleu Arkane, couleur actuelle ; sans doublon à l'œil nu.
     const near = (a, b) => { const x = rgb(a), y = rgb(b); return x.reduce((t, v, i) => t + Math.abs(v - y[i]), 0) < 40; };
-    const chips = [...found, ARKANE, st.color].reduce((l, c) => (l.some((x) => near(x, c)) ? l : [...l, c]), []);
+    const chips = [...found, arkane ? ARKANE : CREWBASE, st.color].reduce((l, c) => (l.some((x) => near(x, c)) ? l : [...l, c]), []);
     const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onchange: async (e) => {
       const file = e.target.files[0]; if (!file) return;
       toast(tr('Envoi du logo…', 'Uploading the logo…'));
@@ -740,11 +743,11 @@ function productionCard(f, field) {
       } catch (x) { toast(x.message); }
     } });
     const vars = brandVars(st.color, false);
-    box.replaceChildren(h('h3', {}, 'Production'), field('prod', tr('Nom de la production', 'Production name'), f.prod?.value ?? (S.event.prod || 'Arkane Média')),
+    box.replaceChildren(h('h3', {}, 'Production'), field('prod', tr('Nom de la production', 'Production name'), f.prod?.value ?? (S.event.prod || ''), { placeholder: tr('Ex. Films du Nord', 'E.g. Northern Films'), required: true, onchange: () => { if (!st.logo) { found = null; draw(); } } }),
       h('div', { class: 'lab' }, 'Logo'),
-      h('div', { class: 'logorow' }, h('div', { class: 'logobox' }, h('img', { src, alt: 'Logo' })),
-        h('div', { class: 'logobtns' }, h('button', { type: 'button', onclick: () => fileIn.click() }, tr('Changer le logo', 'Change the logo')),
-          st.logo && h('button', { type: 'button', class: 'link', onclick: () => { st.logo = ''; st.color = ARKANE; found = null; markDirty(); draw(); } }, tr('Revenir au logo Arkane', 'Back to the Arkane logo'))), fileIn),
+      h('div', { class: 'logorow' }, h('div', { class: 'logobox' + (src ? '' : ' none') }, src ? h('img', { src, alt: 'Logo' }) : tr('Aucun logo', 'No logo')),
+        h('div', { class: 'logobtns' }, h('button', { type: 'button', onclick: () => fileIn.click() }, src ? tr('Changer le logo', 'Change the logo') : tr('Ajouter le logo', 'Add the logo')),
+          st.logo && h('button', { type: 'button', class: 'link', onclick: () => { st.logo = ''; st.color = arkane ? ARKANE : CREWBASE; found = null; markDirty(); draw(); } }, arkane ? tr('Revenir au logo Arkane', 'Back to the Arkane logo') : tr('Retirer le logo', 'Remove the logo'))), fileIn),
       h('div', { class: 'lab' }, tr('Couleur dominante', 'Main colour')),
       h('div', { class: 'swatches' }, chips.map((c) => h('button', { type: 'button', class: 'sw', style: `background:${c}`, 'aria-pressed': String(c.toLowerCase() === st.color.toLowerCase() || (near(c, st.color) && !chips.some((x) => x.toLowerCase() === st.color.toLowerCase()))), 'aria-label': tr('Couleur ', 'Colour ') + c, title: c === ARKANE ? tr('Bleu Arkane', 'Arkane blue') : c, onclick: () => pick(c) })),
         h('label', { class: 'sw custom', title: tr('Autre couleur', 'Other colour') }, '+', h('input', { type: 'color', value: st.color, oninput: (e) => pick(e.target.value) }))),
@@ -752,7 +755,7 @@ function productionCard(f, field) {
       h('div', { class: 'bprev', style: Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';') },
         h('div', { class: 'bhero' }, h('small', {}, tr('Aperçu', 'Preview')), h('b', {}, tr('Jeudi, midi', 'Thursday, lunch')), h('span', { class: 'bcta' }, tr('Commander', 'Order'))),
         h('span', { class: 'bbtn' }, tr('Valider', 'Confirm'))));
-    f.prod = box.querySelector('input');
+    const keep = f.prod?.value; f.prod = box.querySelector('input'); if (keep != null) f.prod.value = keep;
   };
   draw();
   return box;
@@ -908,8 +911,7 @@ function eventMenu(e) {
 }
 // Logo de la production du projet (sans logo envoyé : celui d'Arkane, comme sur les pages du projet).
 // Autre production sans logo : ses initiales.
-const isArkane = (p) => !p || /^arkane/i.test(p.trim());
-const evLogo = (e) => e.logo || isArkane(e.prod)
+const evLogo = (e) => !e.prod?.trim() ? h('span', { class: 'evlogo initials', 'aria-hidden': 'true' }, '?') : e.logo || isArkane(e.prod)
   ? h('img', { class: 'evlogo' + (!e.logo || e.logoInv ? ' inv' : ''), src: e.logo ? '/api/photo/' + e.logo : '/logo_arkane_media.webp', alt: e.prod || 'Arkane Média', loading: 'lazy' })
   : h('span', { class: 'evlogo initials', 'aria-hidden': 'true' }, e.prod.trim().split(/\s+/).filter((w) => /^\p{Lu}/u.test(w) || w.length > 3).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || e.prod.trim()[0].toUpperCase());
 function evRow(e) {
@@ -917,14 +919,14 @@ function evRow(e) {
   return h('div', { class: 'team2 evrow' }, evLogo(e),
     h('button', { class: 'sum evopen', onclick: () => openEvent(e.id) },
       h('b', {}, e.name || tr('Sans nom', 'Untitled')),
-      h('span', {}, [X.kindName(e), evDates(e), e.prod || 'Arkane Média'].filter(Boolean).join(' · ')),
+      h('span', {}, [X.kindName(e), evDates(e), e.prod || tr('production à indiquer', 'production to fill in')].filter(Boolean).join(' · ')),
       h('span', { class: 'chipsline' }, h('i', { class: c }, t), h('i', {}, X.count(e.teams, ['équipe', 'équipes'], ['team', 'teams'])), h('i', {}, X.count(e.orders, ['commande', 'commandes'], ['order', 'orders'])), e.lang === 'en' && h('i', {}, '🇬🇧'))),
     ibtn(I.more, tr('Autres actions pour ', 'More actions for ') + e.name, () => eventMenu(e)));
 }
 // Filtres de l'accueil : année (du premier jour), production, famille de type. Vides = tout.
 const homeFilter = { year: '', prod: '', type: '' };
 const evYear = (e) => (e.first || '').slice(0, 4);
-const evProd = (e) => e.prod || 'Arkane Média';
+const evProd = (e) => e.prod?.trim() || tr('Sans production', 'No production');
 function filterBar() {
   const years = [...new Set(events.map(evYear).filter(Boolean))].sort().reverse(), prods = [...new Set(events.map(evProd))].sort((a, b) => a.localeCompare(b));
   const fams = X.FAMILIES.filter(([f]) => events.some((e) => X.familyOf(e) === f));
@@ -1004,20 +1006,25 @@ async function importFrom(kind) {
 }
 
 // ---------- Cadre : en-tête, onglets du bas ----------
+// Projet prêt : production et contact de l'organisateur renseignés (ils apparaissent sur les pages des équipes et les mentions légales).
+const setupDone = () => !!(S?.event?.prod?.trim() && S.contact?.first?.trim() && S.contact?.last?.trim() && X.phoneIntl(S.contact?.phone || ''));
+const needSetup = () => toast(tr('Indique d’abord la production et le contact de l’organisateur', 'First enter the production and the organiser’s contact'));
 const TABS = () => [['repas', tr('Repas', 'Meals'), I.meal], ['resto', tr('Restos', 'Restaurants'), I.store], ['equipes', tr('Équipes', 'Teams'), I.users], ['exports', 'Exports', I.export], ['reglages', tr('Réglages', 'Settings'), I.gear]];
 // Dans un projet : le titre et le bouton « Projets » ramènent à la liste.
 function header(out) {
   const inEv = !!S;
   if (!inEv) return h('header', { class: 'top' }, wordmark(), h('div', { class: 'ttl' }, h('b', {}, 'Catering'), h('span', {}, tr('Tous les projets', 'All projects'))),
     out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
-  return h('header', { class: 'top' }, logo(() => { if (!inEv) return scrollTo({ top: 0, behavior: 'smooth' }); if (tab === 'repas' && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; restId = null; openRow = null; render(); scrollTo(0, 0); }),
+  // Production pas encore indiquée : la marque de l'application à la place d'un logo.
+  return h('header', { class: 'top' }, !S.event?.prod?.trim() ? h('div', { class: 'wordmark', 'aria-label': 'Crewbase' }, h('span', { 'aria-hidden': 'true' }, 'C')) : logo(() => { if (!inEv) return scrollTo({ top: 0, behavior: 'smooth' }); if (!setupDone()) return needSetup(); if (tab === 'repas' && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = 'repas'; restId = null; openRow = null; render(); scrollTo(0, 0); }),
     inEv ? h('button', { class: 'ttl', title: tr('Tous les projets', 'All projects'), onclick: goHome }, h('b', {}, 'Catering'), h('span', {}, S.event?.name || tr('Sans nom', 'Untitled')))
       : h('div', { class: 'ttl' }, h('b', {}, 'Crewbase'), h('span', {}, 'Catering')),
     out && inEv && ibtn(I.events, tr('Tous les projets', 'All projects'), goHome, 'ghost'),
     out && ibtn(I.logout, tr('Déconnexion', 'Sign out'), async () => { if (!leave()) return; try { await api('admin/logout', { method: 'POST' }); } catch {} S = null; loginView(); }, 'ghost'));
 }
 const nav = () => h('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS().map(([id, name, ic]) => h('button', { 'aria-current': tab === id ? 'page' : null,
-  onclick: () => { if (tab === id && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = id; restId = null; openRow = null; render(); scrollTo(0, 0); } },
+  'aria-disabled': !setupDone() && id !== 'reglages' ? 'true' : null,
+  onclick: () => { if (!setupDone() && id !== 'reglages') return needSetup(); if (tab === id && !restId) return scrollTo({ top: 0, behavior: 'smooth' }); if (!leave()) return; tab = id; restId = null; openRow = null; render(); scrollTo(0, 0); } },
 h('span', { class: 'ico' }, svg(ic)), h('span', {}, name))));
 function loginView() {
   S = null;
@@ -1034,10 +1041,12 @@ function loginView() {
 function render() {
   if (!S) return events && renderHome();
   setBrand(S.event);
+  if (!setupDone()) { tab = 'reglages'; restId = null; }
   const view = { repas: viewMeals, resto: viewRest, equipes: viewTeams, exports: viewExports, reglages: viewSettings }[tab]();
   // Projet clôturé : consultation seule (le serveur refuse aussi toute modification).
   const ro = !!S.closed && h('div', { class: 'warn rowarn' }, tr('Projet clôturé : consultation seule. Pour le modifier, rouvre-le dans Réglages.', 'Project closed: view only. To edit it, reopen it in Settings.'));
-  root.replaceChildren(...[header(true), h('div', { class: 'page' }, ro, view), nav()].flat(Infinity).filter(Boolean));
+  const setup = !setupDone() && h('div', { class: 'warn rowarn' }, tr('Avant de continuer : indique la production et le contact de l’organisateur, puis enregistre. Ils apparaissent sur les pages des équipes et dans les mentions légales.', 'Before you go on: enter the production and the organiser’s contact, then save. They appear on the team pages and in the legal notice.'));
+  root.replaceChildren(...[header(true), h('div', { class: 'page' }, ro, setup, view), nav()].flat(Infinity).filter(Boolean));
   dirty = false;
   document.body.classList.remove('dirty', 'home');
   document.body.classList.toggle('ro', !!S.closed);

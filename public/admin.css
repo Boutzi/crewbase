@@ -175,3 +175,5 @@ html:not(.dark) .evlogo.inv{filter:none}
 .filters{display:grid;gap:8px;margin:4px 0 6px}.filters .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
 .evlogo.initials{display:grid;place-items:center;height:30px;border-radius:8px;background:var(--soft,#ffffff14);color:var(--ink);font-weight:800;font-size:13px;letter-spacing:.04em}
 .item .daybtn.nm{display:inline-flex;flex:1;align-items:center;gap:6px;background:none;border:0;padding:0;min-height:40px;color:inherit;font:inherit;text-align:left;cursor:pointer;width:auto}.daybtn svg{width:15px;height:15px;opacity:.5}
+.logobox.none{background:var(--soft,#ffffff14);color:var(--mute);font-size:13px;border:1px dashed var(--line)}
+nav.tabs button[aria-disabled=true]{opacity:.35}

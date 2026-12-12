@@ -46,3 +46,4 @@ button.logo img{display:block}
 html.brand-light dialog.qr header img{filter:brightness(0)}
 html.brand-light dialog.qr button.qclose{color:#14172a;background:#0000001a;border-color:#00000033}
 dialog:focus{outline:none}
+.logotxt{display:block;max-width:120px;font-weight:800;font-size:15px;line-height:1.15;letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere;flex:none}.brand .logotxt{font-size:22px;max-width:none}

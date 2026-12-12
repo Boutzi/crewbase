@@ -55,6 +55,9 @@ export function svg(inner) {
 }
 // ---------- Marque de la production : logo et couleur dominante (réglages > Production) ----------
 export const ARKANE = '#0c1cd4';
+// Couleur de l'application (Crewbase, nom provisoire) : accueil, connexion, production sans couleur choisie.
+export const CREWBASE = '#5b4fd6';
+export const isArkane = (p) => /^arkane/i.test((p || '').trim());
 const DEF_LOGO = '/logo_arkane_media.webp';
 let brand = { logo: DEF_LOGO, alt: 'Arkane Media', color: ARKANE, inv: true };
 const rgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
@@ -98,14 +101,17 @@ function applyBrand() {
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyBrand);
 // event : réglages du projet (prod, logo = id de l'image envoyée, color = #rrggbb).
+// Une autre production sans logo : son nom en texte, et la couleur de l'application à défaut de la sienne.
 export function setBrand(event) {
-  const next = { logo: event?.logo ? '/api/photo/' + event.logo : DEF_LOGO, inv: event?.logo ? !!event.logoInv : true, alt: event?.prod || 'Arkane Media', color: /^#[0-9a-f]{6}$/i.test(event?.color || '') ? event.color : ARKANE };
+  const own = !event || isArkane(event.prod);
+  const next = { logo: event?.logo ? '/api/photo/' + event.logo : own ? DEF_LOGO : null, inv: event?.logo ? !!event.logoInv : true, alt: event?.prod || (own ? 'Arkane Media' : ''),
+    color: /^#[0-9a-f]{6}$/i.test(event?.color || '') ? event.color : own ? ARKANE : CREWBASE };
   if (JSON.stringify(next) === JSON.stringify(brand)) return;
   brand = next; applyBrand();
 }
 export const brandInk = () => (brand.color.toLowerCase() === ARKANE ? ARKANE : hex(reach(rgb(brand.color), [0, 0, 0], [255, 255, 255], 4.5)));
 export const logo = (onclick) => {
-  const img = h('img', { src: brand.logo, alt: brand.alt, width: 176, height: 75, class: brand.inv ? 'inv' : null });
+  const img = brand.logo ? h('img', { src: brand.logo, alt: brand.alt, width: 176, height: 75, class: brand.inv ? 'inv' : null }) : h('span', { class: 'logotxt' }, brand.alt || '·');
   return onclick ? h('button', { class: 'logo', 'aria-label': tr('Accueil', 'Home'), title: tr('Accueil', 'Home'), onclick }, img) : img;
 };
 // Pages sans données (accueil, mentions) : marque lue sur le serveur.
@@ -114,7 +120,7 @@ export async function publicBrand() {
     const e = new URLSearchParams(location.search).get('e');
     const d = await (await fetch('/api/public/info' + (e ? '?e=' + encodeURIComponent(e) : ''))).json();
     setBrand({ logo: d.logo, logoInv: d.logoInv, prod: d.prod, color: d.color });
-    document.querySelectorAll('header.brand img').forEach((i) => { i.src = brand.logo; i.alt = brand.alt; i.classList.toggle('inv', brand.inv); });
+    document.querySelectorAll('header.brand img').forEach((i) => { if (!brand.logo) return i.replaceWith(logo()); i.src = brand.logo; i.alt = brand.alt; i.classList.toggle('inv', brand.inv); });
     return d;
   } catch { return {}; }
 }
