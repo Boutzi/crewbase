@@ -707,6 +707,10 @@ function rolePick(c) {
   return { el: h('label', {}, tr('Rôle', 'Role'), sel, other),
     read: () => (sel.value === 'autre' ? { roleId: '', role: other.value.trim() } : { roleId: sel.value, role: X.ROLES.find((r) => r[0] === sel.value)?.[1] || '' }) };
 }
+// Tournage : feuille de service et de route font foi. Le lieu devient la base de la prod, facultative.
+const placeLabel = (kind) => X.familyOf({ kind: kind || 'evenement' }) === 'tournage'
+  ? [tr('Base (facultatif)', 'Base (optional)'), tr('Adresse de la base (livraisons)', 'Base address (deliveries)')]
+  : [tr('Lieu', 'Venue'), tr('Adresse du lieu (livraisons)', 'Venue address (deliveries)')];
 function viewSettings() {
   const f = {}, field = (k, text, v, p = {}) => h('label', {}, text, (f[k] = h('input', { value: v, ...p })));
   const form = h('form', { onsubmit: (e) => {
@@ -739,12 +743,13 @@ function viewSettings() {
   } },
   productionCard(f, field), h('div', { class: 'card' }, h('h3', {}, tr('Projet', 'Project')), h('label', {}, tr('Type de projet', 'Project type'), (f.kind = kindSelect(S.event.kind || 'evenement'))), field('name', tr("Nom du projet", 'Project name'), S.event.name),
     h('div', { class: 'two' }, field('start', tr('Premier jour', 'First day'), S.event.start || '', { type: 'date', required: true }), field('end', tr('Dernier jour', 'Last day'), S.event.end || '', { type: 'date', required: true })),
-    field('place', tr('Lieu', 'Venue'), S.event.place), field('address', tr('Adresse du lieu (livraisons)', 'Venue address (deliveries)'), S.event.address),
+    field('place', (f.placeL = h('span', {}, placeLabel(S.event.kind)[0])), S.event.place), field('address', (f.addrL = h('span', {}, placeLabel(S.event.kind)[1])), S.event.address),
     h('label', {}, tr('Langue du projet', 'Project language'), (f.elang = h('select', {}, LANGS.map(([l, flag, n]) => h('option', { value: l, selected: l === (S.event.lang || 'fr') }, flag + ' ' + n)))))),
   h('div', { class: 'card' }, h('h3', {}, tr('Contact pour les équipes', 'Contact for the teams')),
     h('div', { class: 'two' }, field('cfirst', tr('Prénom', 'First name'), S.contact.first || ''), field('clast', tr('Nom', 'Last name'), S.contact.last || '')),
     h('div', { class: 'two' }, field('cnick', tr('Surnom (facultatif)', 'Nickname (optional)'), S.contact.nick || '', { placeholder: 'Joe' }), (f.role = rolePick(S.contact)).el), field('phone', tr('Téléphone', 'Phone'), S.contact.phone, { type: 'tel', placeholder: '06 12 34 56 78' })),
   h('button', { class: 'go savebar' }, tr('Enregistrer', 'Save')));
+  f.kind.addEventListener('change', () => { [f.placeL.textContent, f.addrL.textContent] = placeLabel(f.kind.value); });
   const title = h('h1', {}, tr('Paramètres', 'Settings'));
   if (!setupDone()) return [title, form, daysCard()];
   return [title, form, daysCard(), backupCard(), closeCard()];
