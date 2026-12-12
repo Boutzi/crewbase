@@ -404,3 +404,4 @@ details.svcard[open]>summary{margin-bottom:8px;padding-bottom:12px;border-bottom
 .mteam .svcpick [aria-pressed=true]{background:color-mix(in oklch,var(--accent) 22%,transparent);border-color:var(--accent);color:var(--accent)}
 .evline .sum .ln{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .evline .sum .ln.warntext{font-size:13px}
+.evline .sum .ln.warntext{white-space:normal}

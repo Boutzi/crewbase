@@ -69,7 +69,8 @@ const I = {
   k_pub: '<path fill="currentColor" d="M19 3v15l-7-3.6H8.4l1.3 5.6H7.2L5.8 14.3A3.7 3.7 0 0 1 6 7h6l7-4Zm2 5.2a3 3 0 0 1 0 5.6V8.2Z"/>',
   k_clip: '<path fill="currentColor" d="M20 3v12.5a3.5 3.5 0 1 1-2-3.16V7.3l-8 1.6v8.6A3.5 3.5 0 1 1 8 14.34V5.2L20 3Z"/>',
   k_doc: '<path fill="currentColor" d="M3 6h12a2 2 0 0 1 2 2v1.6L22 7v10l-5-2.6V16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/>',
-  k_evenement: '<path fill="currentColor" d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6V6Zm11 0v2h2V6h-2Zm0 5v2h2v-2h-2Zm0 5v2h2v-2h-2Z"/>',
+  k_evenement: '<path fill="currentColor" fill-rule="evenodd" d="M7.6 1.5 12 6.3l4.4-4.8 1.5 1.3L13 8.2V9h4.5A2.5 2.5 0 0 1 20 11.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 19.5v-8A2.5 2.5 0 0 1 6.5 9H11v-.8L6.1 2.8l1.5-1.3ZM12 11.6a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2Zm-3.6 8h7.2c-.5-1.6-2-2.6-3.6-2.6s-3.1 1-3.6 2.6Z"/>',
+  k_autre: '<path fill="currentColor" fill-rule="evenodd" d="M8 2h2v2h4V2h2v2h2.5A2.5 2.5 0 0 1 21 6.5v12a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-12A2.5 2.5 0 0 1 5.5 4H8V2ZM5 9v9.5c0 .3.2.5.5.5h13c.3 0 .5-.2.5-.5V9H5Zm2 2.5h3v3H7v-3Z"/>',
   k_captation: '<path fill="currentColor" d="M12 2a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 1 1-7 0v-6A3.5 3.5 0 0 1 12 2Zm-7 9.5h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.93V21h3v2H8v-2h3v-2.57a7 7 0 0 1-6-6.93Z"/>',
   check: '<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/>',
   apps: '<path fill="currentColor" d="M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z"/>',
@@ -1107,10 +1108,10 @@ function openTool(id) {
   document.documentElement.dataset.dir = id ? 'in' : 'out';
   document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches ? document.startViewTransition(go) : go();
 }
-// Type de projet en icône, devant le nom (court métrage = clap, comme le long). « Autre » : rien.
+// Type de projet en icône, devant le nom (court métrage = clap, comme le long ; autre = calendrier).
 function kindIcon(e) {
   const k = X.kindOf(e)[0], p = I['k_' + (k === 'court' ? 'film' : k)];
-  if (!p || e?.kind === 'autre') return null;
+  if (!p) return null;
   const el = svg(p); el.classList.add('kicon'); el.setAttribute('role', 'img'); el.removeAttribute('aria-hidden'); el.setAttribute('aria-label', X.kindName(e));
   return el;
 }
