@@ -89,7 +89,7 @@ body.dirty .savebar{transform:none}
 body.dirty .page{padding-bottom:70px}
 /* Connexion */
 .login{display:grid;justify-items:center;padding-top:12vh}.login img.inv{filter:brightness(0) invert(1)}.login h1{font-size:20px;margin:16px 0 4px}.login form{width:100%}
-body.app .foot{padding:8px 16px 16px}
+body.app .foot{padding-bottom:16px}
 @media (min-width:700px){.tabs button{max-width:130px}}
 /* Choix des services d'une équipe, créneaux midi/soir */
 .svcpick{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
@@ -428,3 +428,4 @@ body.app .seg.gender button{min-height:30px;height:30px;width:36px;padding:0}
 body.app .rolerow .seg.gender button{height:auto;min-height:0;width:42px;border-radius:11px;display:grid;place-items:center}
 .seg.gender svg{width:20px;height:20px;display:block}
 body.app .rolerow .seg.gender button{width:36px}.rolerow{gap:6px}.rolerow select{padding-right:28px;background-position:right 8px center}
+.foot .langseg{display:inline-flex;width:auto;max-width:none}.foot .langseg button{min-height:34px;padding:0 14px;font-size:13px}

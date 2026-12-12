@@ -159,26 +159,20 @@ export async function publicBrand() {
 // Page d'une équipe : le lien des mentions légales désigne son projet (organisateur affiché).
 let legalEvent = '';
 export const setLegalEvent = (id) => { if (id !== legalEvent) { legalEvent = id || ''; footer(); } };
-export function footer() {
-  const q = [legalEvent && 'e=' + encodeURIComponent(legalEvent), tr('', 'lang=en')].filter(Boolean).join('&');
-  const foot = h('footer', { class: 'foot' }, '© ' + new Date().getFullYear() + ' Joseph Girardi · ', h('a', { href: '/legal' + (q ? '?' + q : '') }, tr('Mentions légales et confidentialité', 'Legal notice & privacy')));
+export const MARK = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--signal)"/><path d="M41.96 23.64A13 13 0 1 0 41.96 40.36" fill="none" stroke="var(--on-signal)" stroke-width="7" stroke-linecap="round"/><circle cx="46.5" cy="32" r="3.6" fill="var(--on-signal)"/></svg>';
+// Pied de page : la marque, l'auteur, les mentions légales. extra (facultatif) : réglages placés sous la marque (accueil de la console).
+// footer(undefined) garde le dernier extra (changement de langue), footer(null) l'enlève.
+let footExtra = null;
+const fwm = () => { const e = h('span', { class: 'fwm' }); e.innerHTML = MARK + '<b>Crewbase</b>'; return e; };
+export function footer(extra) {
+  if (extra !== undefined) footExtra = extra;
+  const q = [legalEvent && 'e=' + encodeURIComponent(legalEvent), tr('lang=fr', 'lang=en')].filter(Boolean).join('&');
+  const legal = !location.pathname.startsWith('/legal');
+  const foot = h('footer', { class: 'foot' },
+    h('div', { class: 'frow' }, fwm(), footExtra?.right),
+    footExtra?.below,
+    h('div', { class: 'flegal' }, h('span', {}, '© ' + new Date().getFullYear() + ' Joseph Girardi'),
+      legal && h('a', { href: '/legal' + (q ? '?' + q : ''), onclick: () => { try { sessionStorage.setItem('legalBack', location.href); } catch {} } }, tr('Mentions légales et RGPD', 'Legal notice & GDPR'))));
   document.querySelector('body > footer.foot')?.remove();
   document.body.append(foot);
 }
-/* VERSION COMPLÈTE DU FOOTER, désactivée pour l'instant.
-   Pour la remettre :
-   1. remplacer la fonction footer() ci-dessus par celle-ci ;
-   2. dans app.js et admin.js, une fois les données chargées (S rempli), appeler footer(S.event.name)
-      à la place de footer() : le nom de l'événement vient des réglages de l'admin ;
-   3. dans index.html (page sans données), laisser footer().
-   L'adresse est assemblée en JavaScript au chargement : elle n'apparaît pas en clair dans le HTML.
-   Le style (discret, souligné au survol) est déjà prêt dans chrome.css (.foot a).
-
-export function footer(eventName = '') {
-  const mail = ['joe', 'arkaans.com'].join('@');
-  const subject = encodeURIComponent('Contact depuis l\'outil repas' + (eventName ? ' - ' + eventName : ''));
-  document.querySelector('.foot')?.remove();
-  document.body.append(h('footer', { class: 'foot' }, '© ' + new Date().getFullYear() + ' ',
-    h('a', { href: 'mailto:' + mail + '?subject=' + subject }, 'Joseph Girardi'), ' · Régie & outils de production'));
-}
-*/

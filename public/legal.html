@@ -4,6 +4,8 @@ main.legal{max-width:680px;line-height:1.55;padding-top:8px}
 main.legal .lhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0 22px}
 main.legal .wordmark{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
 main.legal .wordmark .mark{width:36px;height:36px;display:block}
+main.legal .back{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px 0 8px;border-radius:99px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:15px;text-decoration:none}
+main.legal .back svg{width:20px;height:20px}main.legal .back[hidden]{display:none}main.legal .back:not([hidden])+.wordmark{display:none}
 main.legal .switch{font-size:14px;font-weight:600;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line)}
 main.legal h1{font-size:28px;line-height:32px;font-weight:800;letter-spacing:-.025em;margin:0 0 4px;text-wrap:balance}
 main.legal h2{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);margin:34px 0 4px}
@@ -14,10 +16,10 @@ main.legal li{margin:4px 0}
 main.legal .mute{color:var(--ink-muted);font-size:13.5px}
 main.legal .box{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:14px 18px;margin:18px 0}
 main.legal .box>p:first-child{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--signal-ink);margin:0 0 4px}
-main.legal a:not(.switch):not(.wordmark){color:var(--signal-ink);text-underline-offset:2px}
+main.legal a:not(.switch):not(.wordmark):not(.back){color:var(--signal-ink);text-underline-offset:2px}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:oklch(.165 .012 265);--surface:oklch(.215 .014 265);--line:oklch(.32 .016 265);--ink:oklch(.965 .005 265);--ink-muted:oklch(.75 .015 265);--ink-faint:oklch(.58 .015 265);--signal-ink:oklch(.84 .15 158);--mute:var(--ink-muted)}}
 </style></head><body><main class="legal">
-<header class="lhead"><div class="wordmark" aria-label="Crewbase"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--signal)"/><path d="M41.96 23.64A13 13 0 1 0 41.96 40.36" fill="none" stroke="var(--on-signal)" stroke-width="7" stroke-linecap="round"/><circle cx="46.5" cy="32" r="3.6" fill="var(--on-signal)"/></svg>Crewbase</div><span id="sw"></span></header>
+<header class="lhead"><a id="back" class="back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></a><div class="wordmark" aria-label="Crewbase"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--signal)"/><path d="M41.96 23.64A13 13 0 1 0 41.96 40.36" fill="none" stroke="var(--on-signal)" stroke-width="7" stroke-linecap="round"/><circle cx="46.5" cy="32" r="3.6" fill="var(--on-signal)"/></svg>Crewbase</div><span id="sw"></span></header>
 <div id="fr" lang="fr"><a class="switch" href="?lang=en" hreflang="en">🇬🇧 English</a>
 <h1>Mentions légales et confidentialité</h1>
 <p class="mute">Dernière mise à jour : 12 décembre 2026</p>
@@ -163,6 +165,13 @@ document.title = en ? 'Legal notice and privacy' : 'Mentions légales et confide
 const ev = new URLSearchParams(location.search).get('e') || '';
 if (ev) document.querySelectorAll('a.switch').forEach((a) => (a.href = a.getAttribute('href') + '&e=' + encodeURIComponent(ev)));
 setLegalEvent(ev);
+// Retour à la page d'où l'on vient (console ou page de l'équipe), gardé en changeant de langue.
+let back = ''; try { back = sessionStorage.getItem('legalBack') || ''; } catch {}
+const bu = back && new URL(back, location.href);
+if (bu && bu.origin === location.origin && /^\/(admin|e)\b/.test(bu.pathname)) {
+  const b = document.getElementById('back'); b.href = back; b.hidden = false;
+  b.querySelector('span').textContent = bu.pathname.startsWith('/admin') ? 'Console' : en ? 'My page' : 'Ma page';
+}
 document.getElementById('sw').append(document.querySelector(`#${en ? 'en' : 'fr'} a.switch`));
 footer();
 try {
