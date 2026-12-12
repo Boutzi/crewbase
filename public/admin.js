@@ -1,5 +1,6 @@
 import { h, toast, api, reloadWhen, svg, ICONS, logo, footer, ls, openModal, setBrand, brandInk, brandVars, ARKANE, CREWBASE, isArkane, hex, hsl, rgb } from './ui.js';
 import * as X from './shared.js';
+import { regieDays, paxOf, need } from './regie-core.js';
 const tr = X.tr;
 // Langue de la console : réglage personnel, gardé sur l'appareil (par défaut, celle du navigateur).
 function useLang(l) { X.setLang(l); ls.set('adminLang', X.getLang()); document.documentElement.lang = X.getLang(); footer(); }
@@ -60,6 +61,7 @@ const I = {
   pin: '<path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>',
   cart: '<path fill="currentColor" d="M3 3h2.6l2.2 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21.6 7H7.1l-.5-2.6A1.8 1.8 0 0 0 4.8 3H3Zm6 15.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z"/>',
   box: '<path fill="currentColor" d="M12 2 3 6.5v11L12 22l9-4.5v-11L12 2Zm0 2.2 6.3 3.2L12 10.5 5.7 7.4 12 4.2ZM5 9.1l6 3v7.6l-6-3V9.1Zm8 10.6v-7.6l6-3v7.6l-6 3Z"/>',
+  next: '<path fill="currentColor" d="M8.6 19.4 7.2 18l6-6-6-6 1.4-1.4L16 12l-7.4 7.4Z"/>',
   apps: '<path fill="currentColor" d="M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z"/>',
   edit: '<path fill="currentColor" d="M3 17.2V21h3.8l11-11-3.8-3.8-11 11Zm17.7-10.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8Z"/>',
 };
@@ -1028,16 +1030,62 @@ const TOOLS = () => [['repas', tr('Repas', 'Meals'), I.meal], ['regie', tr('Tabl
 function openTool(id) {
   if (id && id !== 'params' && !setupDone()) return needSetup();
   if (!leave()) return;
-  tool = id; ls.set('adminTool', id); restId = null; openRow = null;
-  render(); scrollTo(0, 0);
+  const go = () => { tool = id; ls.set('adminTool', id); restId = null; openRow = null; render(); scrollTo(0, 0); };
+  document.documentElement.dataset.dir = id ? 'in' : 'out';
+  document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches ? document.startViewTransition(go) : go();
 }
-// Grille des outils du projet, façon écran d'accueil de téléphone.
+// Accueil du projet : chaque outil est un widget qui montre son état du moment, et s'ouvre d'un geste.
+const ring = (done, all) => h('div', { class: 'ring', style: `--p:${all ? done / all : 0}`, role: 'img', 'aria-label': tr(`${done} équipes sur ${all} ont répondu`, `${done} of ${all} teams replied`) }, h('span', {}, h('b', {}, done), h('small', {}, '/' + all)));
+function projStatus(days) {
+  const t = todayStr(), first = days[0], last = days.at(-1);
+  if (S.closed) return [tr('Clôturé', 'Closed'), 'off'];
+  if (!first) return [tr('Sans date', 'No dates'), 'off'];
+  if (last < t) return [tr('Terminé', 'Finished'), 'off'];
+  if (first <= t) return [tr('En cours', 'Ongoing'), 'live'];
+  const n = Math.round((Date.parse(first + 'T12:00:00Z') - Date.parse(t + 'T12:00:00Z')) / 864e5);
+  return [n === 1 ? tr('Demain', 'Tomorrow') : tr(`Dans ${n} jours`, `In ${n} days`), 'soon'];
+}
+function mealsWidget() {
+  const t = todayStr(), next = S.meals.find((m) => m.date >= t);
+  if (!next) return [h('p', { class: 'wbig' }, X.count(S.meals.length, ['repas', 'repas'], ['meal', 'meals'])),
+    h('p', { class: 'wsub' }, X.count(Object.values(S.orders).filter((o) => o.lines?.length).length, ['commande', 'commandes'], ['order', 'orders']))];
+  const vs = Rep.views(S, next), all = vs.length ? Rep.entries(S, next) : [], done = all.filter((e) => e.o).length;
+  const rests = [...new Set(vs.map((v) => R(v.restaurantId)?.name).filter(Boolean))].join(' · ');
+  return h('div', { class: 'wrow' }, h('div', { class: 'wtxt' },
+    h('p', { class: 'wkick' }, next.date === t ? tr('Aujourd’hui', 'Today') : tr('Prochain repas', 'Next meal')),
+    h('p', { class: 'wbig' }, next.date === t ? cap(X.slotName(next.slot)) : cap(X.mealShort(next))),
+    h('p', { class: 'wsub' + (rests ? '' : ' wwarn') }, rests || tr('Restaurant à choisir', 'Restaurant to pick'))),
+  all.length > 0 && ring(done, all.length));
+}
+function regieWidget() {
+  const r = S.regie, days = regieDays(S), t = todayStr(), d = days.find((x) => x >= t) || days.at(-1);
+  const pax = d ? paxOf(r, d) : 0;
+  if (!pax) return [h('p', { class: 'wbig wdim' }, '—'), h('p', { class: 'wsub wwarn' }, tr('Effectif à indiquer', 'Headcount to enter'))];
+  const rows = r.products.filter((p) => need(r, p, days, d).qty > 0), done = rows.filter((p) => r.checked[`${d}:${p.id}`]).length;
+  return [h('p', { class: 'wkick' }, d === t ? tr('Aujourd’hui', 'Today') : X.dayName(d).replace(/ \d.*/, '') + ' ' + +d.slice(8)),
+    h('p', { class: 'wbig' }, String(pax), h('span', {}, tr(' pers.', ' ppl'))),
+    h('div', { class: 'wbar', role: 'progressbar', 'aria-valuenow': done, 'aria-valuemax': rows.length, 'aria-label': tr('Courses', 'Shopping') }, h('i', { style: `width:${rows.length ? (100 * done) / rows.length : 0}%` })),
+    h('p', { class: 'wsub' }, `${done}/${rows.length} ` + tr('achetés', 'bought'))];
+}
+function paramsWidget() {
+  if (!setupDone()) return [h('p', { class: 'wbig wsmall' }, tr('À compléter', 'To complete')), h('p', { class: 'wsub wwarn' }, tr('Production et contact', 'Production and contact'))];
+  return [h('p', { class: 'wbig wsmall' }, S.event.prod || '—'), h('p', { class: 'wsub' }, S.contact?.first ? `${S.contact.first} ${S.contact.last || ''}`.trim() : tr('Projet clôturé', 'Project closed'))];
+}
 function viewTools() {
   const days = [...new Set(S.meals.map((m) => m.date))].sort();
   const dates = evDates({ dates: S.event.dates, first: days[0], last: days.at(-1) });
-  return [h('div', { class: 'projhead' }, h('h1', {}, S.event.name || tr('Sans nom', 'Untitled')), h('p', { class: 'mute' }, [X.kindName(S.event), dates, S.event.place].filter(Boolean).join(' · '))),
-    h('div', { class: 'apps' }, TOOLS().map(([id, name, ic]) => h('button', { class: 'tile tile-' + id, 'aria-disabled': id !== 'params' && !setupDone() ? 'true' : null, onclick: () => openTool(id) },
-      h('span', { class: 'appicon' }, svg(ic)), h('span', { class: 'appname' }, name))))];
+  const [st, cls] = projStatus(days), ok = setupDone();
+  const body = { repas: mealsWidget, regie: regieWidget, params: paramsWidget };
+  return [h('section', { class: 'hero' },
+    h('span', { class: 'pill ' + cls }, h('i'), st),
+    h('h1', {}, S.event.name || tr('Sans nom', 'Untitled')),
+    h('p', {}, [X.kindName(S.event), dates, S.event.place].filter(Boolean).join(' · '))),
+  h('div', { class: 'bento' }, TOOLS().map(([id, name, ic], i) => {
+    const locked = id !== 'params' && !ok, todo = id === 'params' && !ok;
+    return h('button', { class: `widget w-${id}${todo ? ' todo' : ''}`, style: `--i:${i}`, 'aria-disabled': locked ? 'true' : null, 'aria-label': name, onclick: () => openTool(id) },
+      h('div', { class: 'whead' }, h('span', { class: 'wico' }, svg(ic)), h('b', {}, name), svg(locked ? ICONS.lock : I.next)),
+      h('div', { class: 'wbody' }, locked ? h('p', { class: 'wsub' }, tr('Après les paramètres', 'After the settings')) : body[id]()));
+  }))];
 }
 // En-tête : sur la liste, la marque ; dans un projet, le titre ramène un niveau plus haut (outil → outils → projets).
 function header(out) {
@@ -1079,7 +1127,7 @@ function render() {
     : { repas: viewMeals, resto: viewRest, equipes: viewTeams, exports: viewExports }[tab]();
   // Projet clôturé : consultation seule (le serveur refuse aussi toute modification).
   const ro = !!S.closed && h('div', { class: 'warn rowarn' }, tr('Projet clôturé : consultation seule', 'Project closed: view only'));
-  const setup = !setupDone() && h('div', { class: 'warn rowarn' }, tr('Indique la production et le contact pour continuer', 'Enter the production and the contact to continue'));
+  const setup = !setupDone() && tool === 'params' && h('div', { class: 'warn rowarn' }, tr('Indique la production et le contact pour continuer', 'Enter the production and the contact to continue'));
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, ro, setup, view), nav()].flat(Infinity).filter(Boolean));
   dirty = false;
   document.body.classList.remove('dirty', 'home');
