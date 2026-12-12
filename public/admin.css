@@ -429,3 +429,4 @@ body.app .rolerow .seg.gender button{height:auto;min-height:0;width:42px;border-
 .seg.gender svg{width:20px;height:20px;display:block}
 body.app .rolerow .seg.gender button{width:36px}.rolerow{gap:6px}.rolerow select{padding-right:28px;background-position:right 8px center}
 .foot .langseg{display:inline-flex;width:auto;max-width:none}.foot .langseg button{min-height:34px;padding:0 14px;font-size:13px}
+.foot .frow2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}.foot .frow2 .langseg{margin:0}.foot .signout{white-space:nowrap}.foot .fbrand{flex-wrap:nowrap}

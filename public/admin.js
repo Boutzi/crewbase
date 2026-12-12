@@ -1066,7 +1066,7 @@ function renderHome() {
 ];
   root.replaceChildren(...[header(true), h('div', { class: 'page' }, page)].flat(Infinity).filter(Boolean));
   dirty = false; document.body.classList.remove('dirty', 'ro'); document.body.classList.add('app', 'home');
-  footer({ right: h('button', { class: 'link signout', onclick: logout }, tr('Se déconnecter', 'Sign out')), below: langSeg(renderHome) });
+  footer({ below: h('div', { class: 'frow2' }, langSeg(renderHome), h('button', { class: 'link signout', onclick: logout }, tr('Se déconnecter', 'Sign out'))) });
   document.documentElement.style.setProperty('--toph', root.querySelector('.top').offsetHeight + 'px');
 }
 
