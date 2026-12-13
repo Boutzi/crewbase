@@ -29,7 +29,7 @@ body.team .top .ib+.ttl{border:0;padding-left:0}
 .hello span{color:var(--mute);font-size:15px;font-weight:600}.hello h1{font-size:30px;margin:2px 0 0;overflow-wrap:anywhere}
 .hero{display:grid;gap:4px;width:100%;text-align:left;justify-items:start;padding:20px;border:0;border-radius:22px;background:linear-gradient(140deg,var(--fill),var(--brand2,#3a2fe0) 60%,var(--brand3,#5b3fe6));color:var(--on);box-shadow:0 10px 30px var(--brandsh,#0c1cd440);font-weight:400;margin:0 0 6px}.hero.enter{animation:rise .35s ease-out}
 .hero .kicker{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:#ffffff26;padding:4px 10px;border-radius:99px}
-.hero .hwhen{font-size:23px;line-height:1.2;margin-top:8px}.hero .hwhere{font-size:15px;opacity:.9}
+.hero .hwhen{font-size:23px;line-height:1.2;margin-top:8px}
 .hero .hfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin-top:16px}
 .hero .cd{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.hero .cd svg{width:18px;height:18px}
 .hero .cta{display:flex;align-items:center;gap:4px;background:#fff;color:var(--brandink,#0c1cd4);font-weight:800;padding:10px 12px 10px 16px;border-radius:99px;flex:none}
@@ -42,7 +42,7 @@ body.team .top .ib+.ttl{border:0;padding-left:0}
 .mrow>svg{color:var(--mute);width:18px!important;height:18px!important}
 body.team .tag.ok{background:var(--greenbg);color:var(--green)}
 .pastl{margin:18px 0}.pastl summary{color:var(--mute);font-size:15px;padding:0 4px}
-.install{display:flex;align-items:center;justify-content:center;gap:4px;margin:20px 0 0}.install .link{text-decoration:none;font-size:15px}
+
 .empty{text-align:center;color:var(--mute)}
 
 /* Contact */

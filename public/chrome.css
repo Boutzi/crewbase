@@ -14,8 +14,8 @@ body:has(.bar .reset) .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 .brand{flex-direction:column;align-items:center;gap:8px;padding:20px 0 12px}.brand img{display:block}
 .brand b{font-size:15px}
 .event{text-align:center;padding:4px 0 8px;line-height:1.3}.event strong{display:block;font-size:15px;letter-spacing:.02em;text-wrap:balance}.event span{display:block;color:var(--mute);font-size:14px;margin-top:4px}
-.teamname{background:var(--fill);color:var(--on);border-radius:14px;padding:16px;margin:16px 0;text-align:center}.teamname span{font-size:14px;opacity:.85}.teamname h1{font-size:32px;margin:0;overflow-wrap:anywhere}
-.meal{width:100%;justify-content:space-between;gap:12px;text-align:left;padding:14px 16px;margin:0 0 10px;border-radius:14px;min-height:72px}.meal>:first-child{display:grid;gap:2px;font-weight:400;min-width:0}.svc{color:var(--go);font-weight:700}
+
+.meal{width:100%;justify-content:space-between;gap:12px;text-align:left;padding:14px 16px;margin:0 0 10px;border-radius:14px;min-height:72px}.meal>:first-child{display:grid;gap:2px;font-weight:400;min-width:0}
 .tag{display:inline-flex;align-items:center;gap:5px;flex:none}.tag svg{width:14px;height:14px}.tag.off{color:var(--mute);background:var(--bg)}
 svg.ic{width:22px;height:22px;flex:none}
 .lock{display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--bg);border-radius:12px;padding:14px 16px;margin:12px 0}.lock svg{width:26px;height:26px}
@@ -45,12 +45,12 @@ dialog.qr .code{flex:1;min-height:0;width:100%;display:flex;justify-content:cent
 dialog.qr button{border:0;background:none;color:#555;font-weight:400;font-size:15px;flex:none}
 /* Carte du repas, côté équipes */
 .info .when{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}.info .pill{background:#fff;color:#0d1ad1;border-radius:99px;padding:3px 12px;font-size:14px;font-weight:700;flex:none}
-.info h1{margin:8px 0 2px}.info p{margin:0;font-size:15px}.info .note{margin-top:14px}.info a.maps{margin-top:14px}
+.info h1{margin:8px 0 2px}.info p{margin:0;font-size:15px}.info .note{margin-top:14px}
 .info .times{display:flex;gap:10px;margin-top:16px}.info .times>div{flex:1 1 auto;background:#ffffff24;border-radius:12px;padding:10px 12px}.info .times span{display:block;font-size:13.5px}.info .times b{display:block;font-size:26px;line-height:1.2}
-.svcbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}.svcbox h3{margin:0 0 4px}
+
 /* Fiche du chef d'équipe */
 .tel{display:flex;gap:8px}.tel select{width:118px;flex:none}.tel input{flex:1;min-width:0}
-.chefline{display:block;margin:-6px auto 8px;font-size:14px;color:var(--mute);text-decoration:none}
+
 .info .note{white-space:pre-line}
 /* Logo cliquable : retour à l'accueil de la page */
 button.logo{display:block;flex:none;padding:0;margin:0;border:0;background:none;min-height:0;width:auto;cursor:pointer;border-radius:8px}

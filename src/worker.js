@@ -1,7 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { applyMcdo } from './mcdo.js';
 import { DEFAULT_PRODUCTS, cleanRegie, learn } from '../public/regie-core.js';
-import { applyBertrand } from './bertrand.js';
 import { KINDS, isPast, svcView, svcsOf, assigned, parseOrderId, phoneIntl, ROLES, MAX_SVC, needsRedo, problem, label, findItem, isStale, visibleMenu } from '../public/shared.js';
 
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
@@ -398,8 +396,6 @@ export class Store extends DurableObject {
       const v = c?.v || 0;
       await this.ctx.storage.put('backup:v' + v, c);
       c = migrate(c);
-      if (v < 3) c = applyMcdo(c); // déjà importés ensuite : ne pas écraser les retouches faites dans l'admin
-      if (v < 4) c = applyBertrand(c);
       // Avant la v5, une équipe seule au service 2 commandait sous la clé du service 1.
       if (v && v < 5) for (const m of c.meals) for (const [t, a] of Object.entries(m.assign)) {
         if (a !== 2) continue;
